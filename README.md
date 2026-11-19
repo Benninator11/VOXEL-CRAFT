@@ -1,5 +1,10 @@
 # VoxelCraft Survival (Ego-Perspektive, Browser)
 
+## 🌐 Live-Webseite
+
+[https://benninator11.github.io/VOXEL-CRAFT/](https://benninator11.github.io/VOXEL-CRAFT/)
+
+
 > **Kurzbeschreibung:** VoxelCraft Survival ist ein eigenständiges Voxel-Survival-Spiel im Browser. Es bietet eine prozedural erzeugte Welt, Erkundung, Crafting, Inventar, Kreaturen, Fortschritt und Speichern im Browser.
 
 Keine Abhängigkeiten, kein Build. Reines WebGL + JavaScript.
