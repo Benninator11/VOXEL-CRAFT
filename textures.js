@@ -1,5 +1,5 @@
 'use strict';
-// ===== Prozedurale Pixel-Texturen (16x16) in einem Atlas =====
+// ===== Prozedurale 32x32-Materialtexturen mit feinem Oberflächengrain =====
 const TS = 32, AT = 16, PIXEL_SCALE = TS / 16;
 const atlas = document.createElement('canvas');
 atlas.width = atlas.height = TS * AT;
