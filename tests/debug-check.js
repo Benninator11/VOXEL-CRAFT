@@ -33,9 +33,9 @@ const checks = [
     ['script IDs loaded once', () => ['textures.js','core.js','game.js','multiplayer.js'].every(x => files.html.includes(x))]
   ],
   [
-    ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v18 bereit')],
+    ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v19 bereit')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=18')],
-    ['service worker cache is v18', () => files.sw.includes('voxel-v18')],
+    ['service worker cache is v19', () => files.sw.includes('voxel-v19')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
