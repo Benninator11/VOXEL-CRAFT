@@ -179,17 +179,77 @@ async function flushEdits() {
   const ks = [...dirtyEditKeys];
   try { for (const k of ks) { await DB.put('c:' + k, await pack(allEdits.get(k))); dirtyEditKeys.delete(k); } saveErr = false; } catch (e) { saveErr = true; }
 }
+function captureMultiplayerProfile() {
+  return {
+    seed: SEED, seedStr: G.seedStr, hot,
+    inv: inv.map(s => s ? { ...s } : null),
+    xp: G.xp, sp: G.sp, kills: G.kills, sk: { ...G.sk },
+    chests: [...chestData].map(([k, values]) => [k, values.map(s => s ? { ...s } : null)]),
+    craftGrid: craftGrid.map(s => s ? { ...s } : null),
+    p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, spawn: P.spawn ? { ...P.spawn } : null }
+  };
+}
+async function loadMultiplayerProfile(seed) {
+  if (!DB.db) return null;
+  try {
+    const saved = await DB.get('mp-player-profile');
+    if (!saved) return null;
+    const profile = await unpack(saved);
+    if ((profile.seed | 0) !== (seed | 0)) return null;
+    return profile;
+  } catch (error) {
+    console.warn('Mehrspieler-Spielerstand konnte nicht geladen werden:', error);
+    return null;
+  }
+}
+function restoreMultiplayerProfile(profile) {
+  if (!profile) return false;
+  if (Array.isArray(profile.inv)) for (let i = 0; i < inv.length; i++) inv[i] = profile.inv[i] ? { ...profile.inv[i] } : null;
+  if (Array.isArray(profile.craftGrid)) for (let i = 0; i < craftGrid.length; i++) craftGrid[i] = profile.craftGrid[i] ? { ...profile.craftGrid[i] } : null;
+  if (Array.isArray(profile.chests)) {
+    chestData.clear();
+    for (const [key, values] of profile.chests) chestData.set(key, (values || []).map(s => s ? { ...s } : null));
+  }
+  hot = Number.isInteger(profile.hot) ? clamp(profile.hot, 0, 8) : 0;
+  G.xp = Number(profile.xp) || 0;
+  G.sp = Number(profile.sp) || 0;
+  G.kills = Number(profile.kills) || 0;
+  if (profile.sk && typeof profile.sk === 'object') G.sk = { dmg: 0, stam: 0, craft: 0, luck: 0, ...profile.sk };
+  if (profile.p && Number.isFinite(profile.p.x) && Number.isFinite(profile.p.y) && Number.isFinite(profile.p.z)) {
+    Object.assign(P, profile.p);
+    P.px = P.x; P.py = P.y; P.pz = P.z;
+    P.vx = P.vy = P.vz = 0;
+  }
+  uiDirty = true;
+  renderHot();
+  heldLabel();
+  return true;
+}
 async function saveGame(manual) {
-  if (!DB.db || saving || state === 'menu') return;
+  if (!DB.db || saving || state === 'menu') {
+    if (manual && !DB.db) note('Speichern nicht verfügbar – lokaler Speicher ist nicht bereit');
+    return false;
+  }
   saving = true;
+  let success = false;
   try {
     const meta = { ws: G.worldSpawn, seed: SEED, seedStr: G.seedStr, t: G.t, xp: G.xp, sp: G.sp, kills: G.kills, sk: G.sk, hot, inv, chests: [...chestData], craftGrid, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, spawn: P.spawn } };
     await DB.put('meta', await pack(meta));
     await flushEdits();
+    const mp = window.VoxelCraftMultiplayer;
+    if (mp && mp.role) await DB.put('mp-player-profile', await pack(captureMultiplayerProfile()));
+    if (saveErr) throw new Error('Ein Teil der Weltänderungen konnte nicht gespeichert werden');
     saveErr = false;
-    if (manual) note('Gespeichert');
-  } catch (e) { saveErr = true; if (manual) note('Speichern fehlgeschlagen – wird erneut versucht'); }
-  saving = false;
+    success = true;
+    if (manual) note(mp && mp.role ? 'Mehrspieler-Spielstand auf diesem Gerät gespeichert' : 'Gespeichert');
+  } catch (e) {
+    saveErr = true;
+    console.error('Speichern fehlgeschlagen:', e);
+    if (manual) note('Speichern fehlgeschlagen – bitte erneut versuchen');
+  } finally {
+    saving = false;
+  }
+  return success;
 }
 async function loadGame() {
   let meta = null, bad = 0;
@@ -1182,6 +1242,7 @@ requestAnimationFrame(frame);
 
 // Dev-Konsole
 window.DEV = { P, G, W, inv, mobs: () => mobs, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
+window.VoxelCraftSave = { loadMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
   if (c === 'time') G.t = +a[0]; else if (c === 'tp') { P.x = +a[0]; P.y = +a[1]; P.z = +a[2]; } else if (c === 'give') addItem(+a[0], +(a[1] || 1));
