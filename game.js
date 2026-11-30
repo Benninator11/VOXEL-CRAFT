@@ -757,7 +757,7 @@ function render(alpha) {
   const fovMul = P.sprint && !settings.rm && !menu ? 1.08 : 1;
   const proj = persp(((menu ? 70 : settings.fov) * fovMul * Math.PI) / 180, w / h, 0.1, 400);
   gl.useProgram(prog);
-  gl.uniform3f(U.cam, 0, 0, 0); gl.uniform3fv(U.fog, sky); gl.uniform1f(U.fn, 1e5); gl.uniform1f(U.ff, 1e6); gl.uniform1f(U.light, 1); gl.uniform1f(U.alpha, 1);
+  gl.uniform3f(U.cam, 0, 0, 0); gl.uniform3fv(U.fog, sky); gl.uniform1f(U.fn, 1e5); gl.uniform1f(U.ff, 1e6); gl.uniform1f(U.light, 1); gl.uniform1f(U.alpha, 1); gl.uniform1f(U.time, performance.now() / 1000); gl.uniform1f(U.waterPass, 0);
   // Himmel: Sterne, Sonne, Mond (additiv)
   gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
   gl.uniformMatrix4fv(U.m, false, mul(proj, lookAt([0, 0, 0], dv)));
@@ -804,7 +804,9 @@ function render(alpha) {
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   if (!menu && brk && state === 'play') { const cr = [], st = Math.min(9, Math.floor(brk.p * 10)); pushBox(cr, brk.x - 0.003, brk.y - 0.003, brk.z - 0.003, brk.x + 1.003, brk.y + 1.003, brk.z + 1.003, [1, 1, 1], T.crack + st); gl.uniform1f(U.alpha, 1); drawDyn(cr); }
   gl.uniform1f(U.alpha, 0.66);
+  gl.uniform1f(U.waterPass, 1);
   for (const c of vis) if (c.mesh.wt) drawBuf(c.mesh.wt);
+  gl.uniform1f(U.waterPass, 0);
   { // Wolkengeometrie nur viermal pro Sekunde neu erzeugen und hochladen.
     const now = performance.now();
     if (!cloudMesh || now - cloudRefresh >= 250) {
@@ -844,6 +846,13 @@ function render(alpha) {
     if (W.rain) { fxc.strokeStyle = 'rgba(180,200,230,.5)'; fxc.beginPath(); for (let i = 0; i < 160; i++) { const x = rnd() * fx.width, y = rnd() * fx.height; fxc.moveTo(x, y); fxc.lineTo(x - 4, y + 16); } fxc.stroke(); }
     if (W.flash > 0.2) { fxc.fillStyle = 'rgba(255,255,255,' + W.flash * 0.5 + ')'; fxc.fillRect(0, 0, fx.width, fx.height); }
     if (P.head) { fxc.fillStyle = 'rgba(20,60,140,.35)'; fxc.fillRect(0, 0, fx.width, fx.height); }
+    // Sehr dezente Randabdunklung für mehr Bildtiefe, ohne das HUD zu überdecken.
+    const cx = fx.width * 0.5, cy = fx.height * 0.5, inner = Math.min(fx.width, fx.height) * 0.2, outer = Math.max(fx.width, fx.height) * 0.72;
+    const vignette = fxc.createRadialGradient(cx, cy, inner, cx, cy, outer);
+    vignette.addColorStop(0, 'rgba(5,9,8,0)');
+    vignette.addColorStop(0.72, 'rgba(5,9,8,0.035)');
+    vignette.addColorStop(1, 'rgba(3,6,9,0.22)');
+    fxc.fillStyle = vignette; fxc.fillRect(0, 0, fx.width, fx.height);
   }
 }
 
