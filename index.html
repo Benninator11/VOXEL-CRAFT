@@ -80,7 +80,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 /* Mobile-first touch controls */
 #touchControls{display:none;position:absolute;inset:0;pointer-events:none;z-index:8;touch-action:none}
 #touchControls *{touch-action:none}
-.touch-device #touchControls{display:block!important;visibility:visible!important}
+#touchControls{display:none!important;visibility:hidden!important}.touch-device #touchControls{display:block!important;visibility:visible!important}
 #lookPad::after{content:'KAMERA';position:absolute;right:22px;top:48%;padding:5px 9px;border:1px solid #ffffff35;border-radius:20px;background:#0003;color:#fff9;font:700 9px monospace;letter-spacing:2px;text-shadow:1px 2px #000;pointer-events:none}
 #movePad{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(24px,calc(env(safe-area-inset-bottom) + 18px));width:clamp(112px,27vw,154px);height:clamp(112px,27vw,154px);pointer-events:auto;border-radius:50%;display:grid;place-items:center}
 .pad-ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#ffffff20 0 42%,#1119 44% 68%,#ffffff25 70% 73%,#0008 75%);border:2px solid #ffffff70;box-shadow:0 3px 14px #0008,inset 0 0 14px #0008}
@@ -100,7 +100,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 .touch-btn.hotnext{left:43px;bottom:56px;width:38px;height:38px;font-size:25px!important}
 #bars{gap:4px}
 .touch-btn.pause{left:0;top:0;width:42px;height:42px;font-size:16px!important}.touch-btn.map{left:48px;top:0;width:42px;height:42px;font-size:9px!important}
-@media (pointer:coarse),(max-width:900px){
+@media (pointer:coarse){
  html,body{overscroll-behavior:none}
  #touchControls{display:block}
  #info{font-size:10px;max-width:calc(100vw - 120px);padding:4px 6px}
@@ -189,6 +189,10 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
  #touchActions{transform:none!important;bottom:max(28px,calc(env(safe-area-inset-bottom) + 24px))!important}
 }
 
+/* World import/export controls */
+.world-files{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:min(410px,90vw);margin-top:8px}
+.world-files button{min-width:0;font-size:13px;padding:9px 5px}
+@media(max-width:520px){.world-files{grid-template-columns:1fr}}
 /* Prevent double-tap zoom while keeping normal pinch zoom available */
 html,body{touch-action:manipulation}
 canvas#gl,button,.slot{touch-action:manipulation}
@@ -225,11 +229,11 @@ canvas#gl,button,.slot{touch-action:manipulation}
  <div id="hot"></div><div id="held"></div><div id="toast"></div><div id="caption"></div><div id="dbg" class="hidden"></div><div id="savei"></div>
 </div>
 <div id="menu" class="screen">
- <div class="logo"><h1>VOXEL<span>CRAFT</span></h1><h2>S U R V I V A L</h2><div id="splash"></div></div>
+ <div class="logo"><h1>VOXEL<span>CRAFT</span></h1><h2>S U R V I V A L</h2><div id="splash">Added new bugs to fix later</div></div>
  <div class="menubox">
   <button id="bCont">Spielstand fortsetzen</button>
   <input type="text" id="seed" placeholder="Welt-Seed (leer = zufällig)"/>
-  <button id="bNew">Neue Welt</button><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><input type="text" id="mpRoom" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8-stelliger Raum-Code"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">Noch nicht verbunden</div><div id="mpPlayers"></div></div>
+  <button id="bNew">Neue Welt</button><div class="world-files"><button id="bExportWorld">Welt als .json herunterladen</button><button id="bImportWorld">Welt aus .json laden</button><input id="worldImportFile" type="file" accept=".json,application/json" hidden></div><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><input type="text" id="mpRoom" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8-stelliger Raum-Code"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">Noch nicht verbunden</div><div id="mpPlayers"></div></div>
  </div>
  <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bewegen · <kbd>2×W</kbd> sprinten · <kbd>Shift</kbd> schleichen · <kbd>Space</kbd> springen<br>Linksklick abbauen/angreifen · Rechtsklick platzieren/essen · <kbd>F</kbd> benutzen<br><kbd>E</kbd> Inventar &amp; Handwerk · <kbd>M</kbd> Karte · <kbd>1-9</kbd> Hotbar · <kbd>F3</kbd> Debug</div>
  <div class="ver">VoxelCraft 0.4 – Wildnis-Update</div>
