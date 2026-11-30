@@ -1025,10 +1025,10 @@ const SCREENS = ['menu', 'pause', 'inv', 'chest', 'dead', 'mapS'];
 function hideAll() { for (const s of SCREENS) $(s).classList.add('hidden'); }
 function show(s) { hideAll(); $(s).classList.remove('hidden'); }
 function lock() { if (TEST || TOUCH_DEVICE) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
-function pause() { if (state !== 'play') return; state = 'paused'; mouseL = mouseR = false; show('pause'); $('sRd').value = settings.rd; $('sFog').value = settings.fog; $('sFov').value = settings.fov; $('sSens').value = settings.sens; $('sVol').value = settings.vol; $('sCb').checked = settings.cb; $('sRm').checked = settings.rm; $('sCap').checked = settings.cap; }
+function pause() { if (state !== 'play') return; touchAxisX = touchAxisY = 0; keys.Space = false; state = 'paused'; mouseL = mouseR = false; show('pause'); $('sRd').value = settings.rd; $('sFog').value = settings.fog; $('sFov').value = settings.fov; $('sSens').value = settings.sens; $('sVol').value = settings.vol; $('sCb').checked = settings.cb; $('sRm').checked = settings.rm; $('sCap').checked = settings.cap; }
 function resume() { state = 'play'; hideAll(); lock(); }
-function openInv() { if (TOUCH_DEVICE) { keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false; keys.Space=false; mouseL=mouseR=false; } state = 'inv'; selSlot = null; show('inv'); renderInv(); if (document.exitPointerLock) document.exitPointerLock(); }
-function openMap() { if (TOUCH_DEVICE) { keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false; keys.Space=false; mouseL=mouseR=false; } state = 'map'; show('mapS'); drawBigMap(); if (document.exitPointerLock) document.exitPointerLock(); }
+function openInv() { if (TOUCH_DEVICE) { touchAxisX=touchAxisY=0; keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false; keys.Space=false; mouseL=mouseR=false; } state = 'inv'; selSlot = null; show('inv'); renderInv(); if (document.exitPointerLock) document.exitPointerLock(); }
+function openMap() { if (TOUCH_DEVICE) { touchAxisX=touchAxisY=0; keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false; keys.Space=false; mouseL=mouseR=false; } state = 'map'; show('mapS'); drawBigMap(); if (document.exitPointerLock) document.exitPointerLock(); }
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && state === 'play' && !TEST && !TOUCH_DEVICE) pause(); });
 addEventListener('blur', () => { if (state === 'play' && !TEST) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); } });
@@ -1075,7 +1075,7 @@ if (TOUCH_DEVICE) {
     touchAxisX=moveX*scale; touchAxisY=-moveY*scale;
   };
   pad.addEventListener('pointerdown',e=>{if(state!=='play')return;e.preventDefault();moveId=e.pointerId;pad.setPointerCapture(moveId);const r=pad.getBoundingClientRect();moveRect={cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*0.34};applyMove(e.clientX,e.clientY);});
-  pad.addEventListener('pointermove',e=>{if(e.pointerId===moveId){e.preventDefault();applyMove(e.clientX,e.clientY);}});
+  pad.addEventListener('pointermove',e=>{if(e.pointerId===moveId){e.preventDefault();if(state==='play')applyMove(e.clientX,e.clientY);else resetMove();}});
   const stopMove=e=>{if(e.pointerId===moveId)resetMove();};
   pad.addEventListener('pointerup',stopMove);pad.addEventListener('pointercancel',stopMove);pad.addEventListener('lostpointercapture',resetMove);
   look.addEventListener('pointerdown',e=>{if(state!=='play'||lookId!==null)return;e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(lookId);});
@@ -1101,8 +1101,8 @@ if (TOUCH_DEVICE) {
 canvas.addEventListener('click', () => { if (state === 'play' && !TEST && !TOUCH_DEVICE && document.pointerLockElement !== canvas) lock(); });
 
 // Menüs
-$('touchCloseInv').onclick = () => { if(state==='inv'){state='play';hideAll();saveGame();} };
-$('touchCloseMap').onclick = () => { if(state==='map'){state='play';hideAll();} };
+$('touchCloseInv').onclick = () => { if(state==='inv'){touchAxisX=touchAxisY=0;state='play';hideAll();saveGame();} };
+$('touchCloseMap').onclick = () => { if(state==='map'){touchAxisX=touchAxisY=0;state='play';hideAll();} };
 $('bRes').onclick = resume; $('bSave').onclick = () => saveGame(true);
 $('bQuit').onclick = async () => { await saveGame(); state = 'menu'; $('hud').classList.add('hidden'); initMenuWorld(); show('menu'); refreshMenu(); };
 $('bFull').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch (e) { /* ignore */ } };
