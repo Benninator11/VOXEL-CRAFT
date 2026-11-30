@@ -422,7 +422,7 @@ const canvas = document.getElementById('gl');
 const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;uniform float time;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;
 float windHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 void main(){
  vec3 wp=p;
