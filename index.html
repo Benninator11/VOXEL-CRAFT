@@ -157,6 +157,38 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 @media (pointer:coarse),(max-width:900px){
  .mobile-screen-close{display:block!important;position:fixed!important;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:30;min-width:0!important;width:auto;padding:10px 14px!important;font-size:12px!important}
 }
+
+/* Touch controls v10: larger targets, clear spacing and raised action cluster */
+@media (pointer:coarse),(max-width:900px){
+ #touchActions{
+  width:276px!important;height:226px!important;
+  right:max(14px,env(safe-area-inset-right))!important;
+  bottom:max(34px,calc(env(safe-area-inset-bottom) + 28px))!important;
+  transform:none!important;
+  filter:drop-shadow(0 4px 10px #0008);
+ }
+ #touchActions .touch-btn{
+  width:62px!important;height:62px!important;min-width:62px!important;min-height:62px!important;
+  font-size:20px!important;
+ }
+ #touchActions .touch-btn.jump{right:210px!important;bottom:158px!important;font-size:29px!important}
+ #touchActions .touch-btn.pause{right:140px!important;left:auto!important;top:auto!important;bottom:158px!important}
+ #touchActions .touch-btn.map{right:70px!important;left:auto!important;top:auto!important;bottom:158px!important;font-size:11px!important}
+ #touchActions .touch-btn.inv{right:0!important;left:auto!important;bottom:158px!important;font-size:12px!important}
+ #touchActions .touch-btn.attack{right:210px!important;bottom:82px!important}
+ #touchActions .touch-btn.place{right:140px!important;bottom:82px!important}
+ #touchActions .touch-btn.use{right:70px!important;bottom:82px!important;font-size:19px!important}
+ #touchActions .touch-btn.sprint{right:0!important;left:auto!important;bottom:82px!important;font-size:12px!important}
+ #touchActions .touch-btn.hotprev{right:140px!important;left:auto!important;bottom:6px!important;width:58px!important;height:58px!important;font-size:28px!important}
+ #touchActions .touch-btn.hotnext{right:70px!important;left:auto!important;bottom:6px!important;width:58px!important;height:58px!important;font-size:28px!important}
+}
+@media (max-width:560px){
+ #touchActions{transform:scale(.88)!important;transform-origin:bottom right!important;right:4px!important;bottom:max(28px,calc(env(safe-area-inset-bottom) + 22px))!important}
+}
+@media (orientation:landscape) and (pointer:coarse){
+ #touchActions{transform:none!important;bottom:max(28px,calc(env(safe-area-inset-bottom) + 24px))!important}
+}
+
 </style>
 </head>
 <body>
