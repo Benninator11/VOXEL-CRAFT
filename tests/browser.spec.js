@@ -80,3 +80,47 @@ test('Multiplayer save stores and restores the local player profile', async ({ p
   expect(result.xp).toBe(42);
   expect(result.sp).toBe(3);
 });
+
+test('Desktop does not show mobile touch controls', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  await page.goto('/?test');
+  await expect(page.locator('#touchControls')).toBeHidden();
+});
+
+test('Hotbar slots can be selected by clicking directly', async ({ page }) => {
+  await startWorld(page);
+  const slots = page.locator('#hot .slot');
+  await slots.nth(4).click();
+  await expect(slots.nth(4)).toHaveClass(/sel/);
+});
+
+test('Exhausted stamina starts a 20-second recovery cooldown', async ({ page }) => {
+  await startWorld(page);
+  const cooldown = await page.evaluate(() => {
+    DEV.P.stam = 0.1;
+    DEV.P.stamCd = 0;
+    DEV.P.sprintKey = true;
+    DEV.keys.KeyW = true;
+    DEV.step(0.1);
+    DEV.P.sprintKey = false;
+    DEV.keys.KeyW = false;
+    return DEV.P.stamCd;
+  });
+  expect(cooldown).toBeGreaterThanOrEqual(19.8);
+  expect(cooldown).toBeLessThanOrEqual(20);
+});
+
+test('World can be exported and imported as JSON', async ({ page }) => {
+  await startWorld(page);
+  await page.locator('#bQuit').click();
+  await expect(page.locator('#menu')).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#bExportWorld').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^voxelcraft-.*\.json$/);
+  const path = await download.path();
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#worldImportFile').setInputFiles(path);
+  await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
+  await expect(page.locator('#toast')).toContainText('Welt erfolgreich importiert');
+});
