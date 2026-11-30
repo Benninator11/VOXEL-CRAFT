@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 async function startWorld(page) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#bNew')).toBeVisible();
   await page.locator('#bNew').click();
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
