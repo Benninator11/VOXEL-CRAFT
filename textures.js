@@ -37,20 +37,77 @@ const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 const T = { white: 0, grassTop: 1, grassSide: 2, dirt: 3, stone: 4, sand: 5, water: 6, logSide: 7, logTop: 8, leaves: 9, planks: 10, coal: 11, iron: 12, cobble: 13, glass: 14, tntSide: 15, tntTop: 16, tntBot: 17, benchTop: 18, benchSide: 19, furnFront: 20, furnSide: 21, furnTop: 22, bedTop: 23, bedSide: 24, enchTop: 25, enchSide: 26, crack: 30, mob: 40, skin: 41 };
 const ITEMTILE = { 109: 80, 110: 81, 111: 82, 112: 83, 100: 48, 101: 49, 102: 50, 103: 51, 104: 52, 105: 53, 106: 54, 107: 55, 108: 56, 113: 57, 114: 58, 115: 84, 116: 85, 117: 86, 118: 87, 119: 88, 120: 89, 121: 90, 122: 91, 123: 53, 124: 82, 125: 49, 126: 50, 127: 54, 128: 56 };
 
-function stoneBase(x, y) { const b = 124 + Math.sin(x * 1.3 + y * 0.7) * 5 + (R() - 0.5) * 16; return [b, b, b + 3]; }
+function stoneBase(x, y) {
+  const strata = Math.sin(x * 1.15 + Math.sin(y * 0.8) * 1.7) * 4.5;
+  const grain = (R() - 0.5) * 17;
+  const fleck = ((x * 7 + y * 11) % 13 === 0) ? -13 : 0;
+  const b = 124 + strata + grain + fleck;
+  return [b, b * 0.995, b + 3.5];
+}
 function genTextures() {
   tile(T.white, () => [255, 255, 255]);
-  tile(T.grassTop, () => { const g = jit([92, 158, 54], 16); if (R() < 0.08) return shade(g, 0.8); return g; });
+  tile(T.grassTop, (x, y) => {
+    const base = jit([91, 157, 53], 17);
+    if ((x * 13 + y * 7) % 29 === 0) return shade(base, 0.62);
+    if ((x * 5 + y * 11) % 31 === 0) return mixc(base, [165, 190, 83], 0.48);
+    if (R() < 0.055) return shade(base, 0.76);
+    return base;
+  });
   const drop = []; for (let x = 0; x < 16; x++) drop[x] = 3 + Math.floor(R() * 3);
-  tile(T.grassSide, (x, y) => (y < drop[x] ? jit([92, 158, 54], 14) : jit([121, 85, 58], 12)));
-  tile(T.dirt, () => { const c = jit([121, 85, 58], 12); return R() < 0.07 ? shade(c, 0.75) : c; });
-  tile(T.stone, (x, y) => { const c = stoneBase(x, y); return R() < 0.06 ? shade(c, 0.8) : c; });
-  tile(T.sand, () => jit([219, 207, 144], 9));
-  tile(T.water, (x, y) => { const c = jit([42, 96, 205], 10); return (x + y * 2) % 9 === 0 ? mixc(c, [120, 170, 255], 0.5) : c; });
-  tile(T.logSide, (x) => { const k = 0.8 + 0.2 * Math.sin(x * 2.1) + (R() - 0.5) * 0.15; return shade([108, 80, 48], k); });
+  tile(T.grassSide, (x, y) => {
+    if (y < drop[x]) return jit([88, 151, 50], 15);
+    const soil = jit([116, 80, 53], 14);
+    if ((x * 3 + y * 5) % 23 === 0) return shade(soil, 0.65);
+    if (y > 7 && (x + y * 2) % 17 === 0) return mixc(soil, [75, 58, 42], 0.35);
+    return soil;
+  });
+  tile(T.dirt, (x, y) => {
+    const c = jit([119, 82, 55], 14);
+    if ((x * 9 + y * 5) % 19 === 0) return shade(c, 0.62);
+    if ((x * 3 + y * 7) % 27 === 0) return mixc(c, [161, 121, 82], 0.42);
+    return R() < 0.05 ? shade(c, 0.78) : c;
+  });
+  tile(T.stone, (x, y) => {
+    let c = stoneBase(x, y);
+    if ((x * 5 + y * 9) % 37 === 0) c = shade(c, 0.65);
+    else if ((x * 11 + y * 3) % 41 === 0) c = mixc(c, [190, 190, 184], 0.28);
+    return R() < 0.035 ? shade(c, 0.76) : c;
+  });
+  tile(T.sand, (x, y) => {
+    const ripple = Math.sin(y * 1.15 + Math.sin(x * 0.45) * 1.4) * 5;
+    const c = jit([218 + ripple, 204 + ripple, 143 + ripple * 0.65], 8);
+    return (x + y * 3) % 31 === 0 ? shade(c, 0.82) : c;
+  });
+  tile(T.water, (x, y) => {
+    const wave = Math.sin(x * 0.9 + Math.sin(y * 0.7) * 1.6) * 0.5 + 0.5;
+    const c = jit([35 + wave * 10, 91 + wave * 17, 183 + wave * 29], 9);
+    if ((x * 2 + y * 5) % 17 === 0) return mixc(c, [148, 198, 245], 0.48);
+    return c;
+  });
+  tile(T.logSide, (x, y) => {
+    const groove = Math.sin(x * 1.75 + Math.sin(y * 0.35) * 0.8);
+    let k = 0.76 + 0.22 * groove + (R() - 0.5) * 0.14;
+    if ((x * 7 + y * 3) % 37 === 0) k *= 0.68;
+    return shade([112, 80, 47], k);
+  });
   tile(T.logTop, (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); if (d > 6.5) return jit([92, 66, 38], 8); return Math.floor(Math.hypot(x - 7.5, y - 7.5)) % 2 ? jit([158, 122, 74], 8) : jit([132, 100, 60], 8); });
-  tile(T.leaves, () => { if (R() < 0.16) return [0, 0, 0, 0]; const c = jit([50, 132, 42], 26); return c; });
-  tile(T.planks, (x, y) => { const row = Math.floor(y / 4), line = y % 4 === 3; let c = jit([172, 135, 78], 8); if (row % 2 ? x === 5 && y % 4 !== 3 : x === 11 && y % 4 !== 3) c = shade(c, 0.78); return line ? shade(c, 0.7) : c; });
+  tile(T.leaves, (x, y) => {
+    const cluster = Math.sin(x * 0.82 + Math.cos(y * 0.54) * 2) * Math.cos(y * 0.9);
+    if (R() < 0.11 || cluster < -0.78) return [0, 0, 0, 0];
+    const base = mixc([34, 102, 34], [77, 157, 48], Math.max(0, cluster) * 0.62);
+    if ((x * 3 + y * 5) % 23 === 0) return mixc(base, [142, 185, 71], 0.3);
+    return jit(base, 19);
+  });
+  tile(T.planks, (x, y) => {
+    const row = Math.floor(y / 4), line = y % 4 === 3;
+    let c = jit([169, 130, 73], 9);
+    const knot = Math.hypot(x - (row % 2 ? 5 : 11), y - (row * 4 + 1.5));
+    if (knot < 1.2) c = shade(c, 0.68);
+    else if (row % 2 ? x === 5 : x === 11) c = shade(c, 0.82);
+    if (line) return shade(c, 0.68);
+    if ((x * 7 + y * 3) % 37 === 0) return mixc(c, [205, 166, 103], 0.22);
+    return c;
+  });
   const ore = (t, col) => { const sp = []; for (let i = 0; i < 6; i++) sp.push([2 + R() * 12, 2 + R() * 12]); tile(t, (x, y) => { for (const s of sp) if (Math.hypot(x - s[0], y - s[1]) < 1.9 + R() * 0.5) return jit(col, 14); return stoneBase(x, y); }); };
   ore(T.coal, [36, 36, 38]); ore(T.iron, [214, 166, 126]);
   const seeds = []; for (let i = 0; i < 7; i++) seeds.push([R() * 16, R() * 16, 0.75 + R() * 0.3]);
