@@ -15,4 +15,14 @@ jobs:
           node-version: 22
       - run: npm install --no-save @playwright/test http-server
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - name: Full desktop Chromium test
+        run: npx playwright test --project=desktop-chromium
+      - name: Full mobile Chromium test
+        run: npx playwright test --project=mobile-chromium
+      - name: Upload browser traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxelcraft-browser-traces
+          path: test-results/
+          if-no-files-found: ignore
