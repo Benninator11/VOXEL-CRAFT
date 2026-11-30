@@ -120,7 +120,7 @@
       const savedRows = Array.isArray(packet.playerProfiles) ? packet.playerProfiles : [];
       for (const [id, savedProfile] of savedRows) if (typeof id === 'string' && savedProfile) playerProfiles.set(id, savedProfile);
       if (savedRows.length) persistProfiles();
-      const sharedProfile = savedRows.find(row => Array.isArray(row) && row[0] === clientId);
+      const sharedProfile = savedRows.find(row => Array.isArray(row) && row[0] === clientId && row[1] && (row[1].seed | 0) === (packet.seed | 0));
       const profile = (sharedProfile && sharedProfile[1]) || (window.VoxelCraftSave
         ? await window.VoxelCraftSave.loadMultiplayerProfile(packet.seed)
         : null);
@@ -142,6 +142,7 @@
       } else {
         say('Welt synchronisiert · Mehrspieler verbunden');
       }
+      if (profile) publishProfile(profile);
       sentWorld = true;
     } catch (error) {
       worldReceived = false;
