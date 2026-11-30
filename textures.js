@@ -1,7 +1,7 @@
 'use strict';
-// ===== Hochaufloesender 64x64-Materialatlas mit prozeduralen Mikrodetails =====
-// 4x so viele Texel pro Blockseite; die 16x16-Grundmuster bleiben als Stilbasis erhalten.
-const TS = 64, AT = 16, PIXEL_SCALE = TS / 16;
+// ===== Ultra-hochaufloesender 256x256-Materialatlas mit prozeduralen Mikrodetails =====
+// 16x so viele Texel pro Blockseite; Grundmuster plus hochaufloesender Material-Detail-Layer.
+const TS = 256, AT = 16, PIXEL_SCALE = TS / 16;
 const atlas = document.createElement('canvas');
 atlas.width = atlas.height = TS * AT;
 const actx = atlas.getContext('2d', { willReadFrequently: true });
@@ -71,7 +71,7 @@ function addMaterialMicrodetail() {
       let v = (n - 0.5) * 11 + broad * 7;
       let r = 0, g = 0, b = 0;
       if (type === 'grass' || type === 'grassSide') {
-        const blade = Math.sin(x * 0.43 + Math.sin(y * 0.16) * 2.2);
+        const blade = Math.sin(x * 0.1075 + Math.sin(y * 0.04) * 2.2);
         v += blade * 2.8;
         if (n > 0.985) { r += 16; g += 22; b -= 5; }
         else if (n < 0.018) { r -= 14; g -= 19; b -= 8; }
@@ -81,23 +81,23 @@ function addMaterialMicrodetail() {
         v += pore > 0.93 ? -12 : pore < 0.07 ? 8 : 0;
         if (n > 0.986) { r += 18; g += 9; b -= 3; }
       } else if (type === 'stone' || type === 'gravel' || type === 'oreCoal' || type === 'oreIron') {
-        const vein = Math.sin(x * 0.21 + Math.sin(y * 0.13) * 1.8);
+        const vein = Math.sin(x * 0.0525 + Math.sin(y * 0.0325) * 1.8);
         v += vein * 3.2;
         if (n > 0.976) { r += 18; g += 17; b += 15; }
         if (n < 0.022) { r -= 24; g -= 23; b -= 21; }
         if (type === 'oreIron' && n > 0.88) { r += 11; g += 4; b -= 5; }
       } else if (type === 'sand') {
-        const ripple = Math.sin(y * 0.42 + Math.sin(x * 0.12) * 2.5);
+        const ripple = Math.sin(y * 0.105 + Math.sin(x * 0.03) * 2.5);
         v += ripple * 4;
         if (n > 0.985) { r += 13; g += 11; b += 5; }
       } else if (type === 'water' || type === 'ice') {
-        v += Math.sin(x * 0.18 + y * 0.12) * 2;
+        v += Math.sin(x * 0.045 + y * 0.03) * 2;
         if (n > 0.994) { r += 18; g += 22; b += 25; }
       } else if (type === 'wood' || type === 'woodEnd' || type === 'planks') {
-        const grain = Math.sin(x * 0.62 + Math.sin(y * 0.08) * 2.6);
+        const grain = Math.sin(x * 0.155 + Math.sin(y * 0.02) * 2.6);
         v += grain * 5;
         if (n > 0.989) { r -= 18; g -= 13; b -= 8; }
-        if (type === 'woodEnd') v += Math.sin(Math.hypot(x - 32, y - 32) * 0.72) * 3;
+        if (type === 'woodEnd') v += Math.sin(Math.hypot(x - TS / 2, y - TS / 2) * 0.18) * 3;
       } else if (type === 'leaves') {
         const cluster = Math.sin(x * 0.21) * Math.cos(y * 0.18);
         v += cluster * 4;
