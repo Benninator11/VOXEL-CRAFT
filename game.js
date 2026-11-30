@@ -359,7 +359,8 @@ function updateArrows(dt) {
 }
 function updateMobs(dt) {
   for (let i = mobs.length - 1; i >= 0; i--) {
-    const m = mobs[i], def = MOBS[m.type], dxp = P.x - m.x, dzp = P.z - m.z, dist = Math.hypot(dxp, dzp);
+    const m = mobs[i]; if (m.remotePeer) continue;
+    const def = MOBS[m.type], dxp = P.x - m.x, dzp = P.z - m.z, dist = Math.hypot(dxp, dzp);
     if (dist > 56) { mobs.splice(i, 1); continue; }
     m.cd -= dt; m.hurt -= dt; m.flee = Math.max(0, m.flee - dt);
     let wx = 0, wz = 0, spd = def.spd, face = null;
@@ -463,7 +464,7 @@ function attack() {
   const d = dirVec(), ex = P.x, ey = P.y + 1.62, ez = P.z, hit = raycast(ex, ey, ez, d[0], d[1], d[2], 4, true), maxT = hit ? Math.min(hit.t, 4) : 4;
   for (let t = 0.2; t < maxT; t += 0.1) {
     const x = ex + d[0] * t, y = ey + d[1] * t, z = ez + d[2] * t;
-    for (const m of mobs) { const def = MOBS[m.type], hw = def.w / 2 + 0.1; if (Math.abs(x - m.x) < hw && Math.abs(z - m.z) < hw && y > m.y - 0.1 && y < m.y + def.h + 0.1) {
+    for (const m of mobs) { if (m.remotePeer) continue; const def = MOBS[m.type], hw = def.w / 2 + 0.1; if (Math.abs(x - m.x) < hw && Math.abs(z - m.z) < hw && y > m.y - 0.1 && y < m.y + def.h + 0.1) {
       const sw = heldTool('sword') || heldTool('axe'), base = sw ? ITEMS[sw.id].pow : heldTool('pick') ? 2 : 1;
       hitMob(m, base * (1 + 0.1 * G.sk.dmg) * (sw && sw.e ? 1.3 : 1), P.x, P.z);
       if (sw) useTool(ITEMS[sw.id].tool); sfx('hit'); return true;
