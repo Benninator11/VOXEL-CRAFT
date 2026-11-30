@@ -34,9 +34,9 @@ const checks = [
     ['script IDs loaded once', () => ['textures.js','core.js','game.js','multiplayer.js'].every(x => files.html.includes(x))]
   ],
   [
-    ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v19 bereit')],
+    ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v20 bereit')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=20')],
-    ['service worker cache is v23', () => files.sw.includes('voxel-v24')],
+    ['service worker cache is v24', () => files.sw.includes('voxel-v24')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
@@ -85,7 +85,7 @@ const checks = [
     ['archive warns that the live connection is not embedded', () => files.game.includes('Eine aktive PeerJS-Verbindung wird nicht gespeichert')]
   ],
   [
-    ['atlas uses 256 px per tile', () => files.textures.includes('const TS = TOUCH_RENDERER ? 128 : 256, AT = 16')],
+    ['atlas selects resolution by device', () => files.textures.includes('const TS = TOUCH_RENDERER ? 128 : 256, AT = 16')],
     ['atlas canvas scales safely for touch devices', () => files.textures.includes('TOUCH_RENDERER ? 128 : 256') && files.textures.includes('atlas.width = atlas.height = TS * AT') && files.textures.includes('navigator.maxTouchPoints')],
     ['touch devices use a 2048 square atlas', () => files.textures.includes('const TS = TOUCH_RENDERER ? 128 : 256')],
     ['high-resolution material microdetail is applied', () => files.textures.includes('function addMaterialMicrodetail()') && files.textures.includes('addMaterialMicrodetail();') && ['grass','stone','wood','leaves','cobble'].every(x => files.textures.includes("'" + x + "'"))],
@@ -103,7 +103,7 @@ const checks = [
     ['desktop browser suite includes WebGL assertions', () => files.browserTests.includes('graphics.shaderLinked')],
     ['mobile browser suite checks the touch HUD', () => files.browserTests.includes("Mobile: touch HUD is visible")],
     ['multiplayer export browser test exists', () => files.browserTests.includes('Multiplayer archive download contains')],
-    ['workflow alternates ten browser runs', () => files.workflow.includes('seq 1 10') && files.workflow.includes('test:desktop') && files.workflow.includes('test:mobile')]
+    ['workflow runs two debug rounds and two Chromium suites', () => files.workflow.includes('DEBUG ROUND 1') && files.workflow.includes('DEBUG ROUND 2') && files.workflow.includes('test:desktop') && files.workflow.includes('test:mobile')]
   ]
 ];
 const arg = process.argv.indexOf('--round');
