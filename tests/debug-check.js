@@ -36,7 +36,7 @@ const checks = [
   [
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v19 bereit')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=20')],
-    ['service worker cache is v19', () => files.sw.includes('voxel-v23')],
+    ['service worker cache is v23', () => files.sw.includes('voxel-v23')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
