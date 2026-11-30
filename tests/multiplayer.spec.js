@@ -42,6 +42,8 @@ test('PeerJS host: create a room and expose an eight-character code', async ({ p
   await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
   const code = await page.locator('#mpRoom').inputValue();
   expect(code).toMatch(/^[A-Z0-9]{8}$/);
+  await expect(page.locator('#mpCodeDisplay')).toBeVisible();
+  await expect(page.locator('#mpCodeValue')).toHaveText(code);
   const peerId = await page.evaluate(() => window.__mpPeers[0].id);
   expect(peerId).toBe('voxelcraft-' + code);
 });
@@ -107,7 +109,7 @@ test('Legacy six-character room code remains joinable', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
   await page.goto('/');
-  await expect(page.locator('#mpStatus')).toContainText('PeerJS-Client v19');
+  await expect(page.locator('#mpStatus')).toContainText('PeerJS-Client v20');
   await page.locator('#mpRoom').fill('YA6EGC');
   await page.locator('#mpJoin').click();
   await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
@@ -115,18 +117,37 @@ test('Legacy six-character room code remains joinable', async ({ page }) => {
   expect(target).toBe('voxelcraft-YA6EGC');
 });
 
-test('Joining own room in same tab does not destroy host peer', async ({ page }) => {
+test('Joining own room opens a guest tab without destroying the host', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.addInitScript(() => {
+    window.open = url => { window.__openedRoomUrl = String(url); return { opener: window }; };
+  });
   await page.goto('/');
   await page.locator('#mpHost').click();
   await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
   const code = await page.locator('#mpRoom').inputValue();
   await page.locator('#mpJoin').click();
-  await expect(page.locator('#mpStatus')).toContainText('Das ist dein eigener Raum');
-  const stillAlive = await page.evaluate(() => window.__mpPeers[0].destroyed === false);
-  expect(stillAlive).toBe(true);
+  await expect(page.locator('#mpStatus')).toContainText('zweiter Tab tritt');
+  const result = await page.evaluate(() => ({
+    stillAlive: window.__mpPeers[0].destroyed === false,
+    url: window.__openedRoomUrl
+  }));
+  expect(result.stillAlive).toBe(true);
+  expect(result.url).toContain('?join=' + code);
   expect(code).toMatch(/^[A-Z0-9]{8}$/);
+});
+
+test('Auto-join tab connects from the room-code URL', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?join=ABCD2345');
+  await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
+  await expect(page.locator('#mpRoom')).toHaveValue('ABCD2345');
+  await expect(page.locator('#mpCodeDisplay')).toBeVisible();
+  await expect(page.locator('#mpCodeValue')).toHaveText('ABCD2345');
+  const target = await page.evaluate(() => window.__mpConnectTarget);
+  expect(target).toBe('voxelcraft-ABCD2345');
 });
 
 test('Host collects guest profile for multiplayer archive', async ({ page }) => {
