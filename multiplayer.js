@@ -9,6 +9,32 @@
   const remotes = new Map();
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
   let pendingTimer = null, hostAttempts = 0, worldReceived = false, netRetries = 0;
+  const clientId = (() => { try { let id = localStorage.getItem('voxelcraft-client-id'); if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : 'vc-' + Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem('voxelcraft-client-id', id); } return id; } catch (_) { return 'vc-' + Math.random().toString(36).slice(2); } })();
+  const playerProfiles = new Map();
+  async function hydrateProfiles() {
+    if (!window.VoxelCraftSave || !window.VoxelCraftSave.loadMultiplayerProfiles) return;
+    try { for (const [id, profile] of await window.VoxelCraftSave.loadMultiplayerProfiles()) if (typeof id === 'string' && profile) playerProfiles.set(id, profile); }
+    catch (error) { console.warn('[VoxelCraft Multiplayer] Profile-Archiv konnte nicht geladen werden', error); }
+  }
+  function persistProfiles() {
+    if (window.VoxelCraftSave && window.VoxelCraftSave.storeMultiplayerProfiles)
+      window.VoxelCraftSave.storeMultiplayerProfiles([...playerProfiles.entries()]).catch(error => console.warn('[VoxelCraft Multiplayer] Profile konnten nicht gespeichert werden', error));
+  }
+  function localProfile() {
+    try { return window.VoxelCraftSave && window.VoxelCraftSave.captureMultiplayerProfile ? window.VoxelCraftSave.captureMultiplayerProfile() : null; }
+    catch (_) { return null; }
+  }
+  function rememberProfile(id, profile) {
+    if (typeof id !== 'string' || !profile || typeof profile !== 'object') return;
+    playerProfiles.set(id, profile);
+    persistProfiles();
+  }
+  function publishProfile(profile) {
+    if (!profile) return;
+    playerProfiles.set(clientId, profile);
+    if (role === 'host') persistProfiles();
+    else if (role === 'guest') for (const conn of links.values()) send(conn, { type: 'profile', clientId, profile });
+  }
 
   // STUN + TURN: hilft bei Routern, Mobilnetzen und restriktiven WLANs.
   const ICE_SERVERS = [
@@ -75,7 +101,7 @@
     type: 'world', seed: SEED, seedStr: G.seedStr,
     spawn: G.worldSpawn || { x: P.x, z: P.z },
     player: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch },
-    edits: [...allEdits.entries()]
+    edits: [...allEdits.entries()], playerProfiles: [...playerProfiles.entries()]
   });
   function showPlayers() {
     $('mpPlayers').textContent = remotes.size
@@ -87,9 +113,13 @@
     worldReceived = true;
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     try {
-      const profile = window.VoxelCraftSave
+      const savedRows = Array.isArray(packet.playerProfiles) ? packet.playerProfiles : [];
+      for (const [id, savedProfile] of savedRows) if (typeof id === 'string' && savedProfile) playerProfiles.set(id, savedProfile);
+      if (savedRows.length) persistProfiles();
+      const sharedProfile = savedRows.find(row => Array.isArray(row) && row[0] === clientId);
+      const profile = (sharedProfile && sharedProfile[1]) || (window.VoxelCraftSave
         ? await window.VoxelCraftSave.loadMultiplayerProfile(packet.seed)
-        : null;
+        : null);
       if (role !== 'guest') return;
       chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear();
       resetState();
@@ -145,10 +175,13 @@
   function handle(conn, packet) {
     if (!packet || typeof packet !== 'object') return;
     if (packet.type === 'hello' && role === 'host') {
-      if (state === 'play') { send(conn, snapshot()); sentWorld = true; }
+      rememberProfile(packet.clientId || conn.peer, packet.profile);
+      const statePacket = snapshot();
+      if (state === 'play') { send(conn, statePacket); sentWorld = true; }
       else send(conn, { type: 'waiting', message: 'Der Host startet die Welt. Bitte kurz warten.' });
       return;
     }
+    if (packet.type === 'profile' && role === 'host') { rememberProfile(packet.clientId || conn.peer, packet.profile); return; }
     if (packet.type === 'waiting' && role === 'guest') {
       say(packet.message || 'Verbunden · Warte auf die Welt des Hosts …');
       return;
@@ -193,7 +226,7 @@
       clearTimeout(timeout);
       links.set(id, conn);
       say(role === 'guest' ? 'Datenkanal offen · fordere Welt an …' : 'Spieler verbunden · ' + id.replace(PREFIX, ''));
-      if (role === 'guest') send(conn, { type: 'hello' });
+      if (role === 'guest') send(conn, { type: 'hello', clientId, profile: localProfile() });
       showPlayers();
     });
     conn.on('data', packet => handle(conn, packet));
@@ -254,7 +287,8 @@
       if (peer === candidate) say('PeerJS-Verbindung geschlossen.');
     });
   }
-  function createHostPeer() {
+  async function createHostPeer() {
+    await hydrateProfiles();
     hostAttempts++;
     const candidate = new Peer(PREFIX + room, peerOptions());
     peer = candidate;
@@ -302,7 +336,7 @@
   $('mpJoin').addEventListener('click', () => {
     if (typeof Peer === 'undefined') return say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
     const code = $('mpRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length !== 8) return say('Bitte den vollständigen 8-stelligen Raum-Code eingeben.');
+    if (code.length < 6 || code.length > 8) return say('Bitte einen gültigen Raum-Code mit 6 bis 8 Zeichen eingeben.');
     // Eigenen Raum nicht im selben Tab beitreten: das würde den Host-Peer zerstören.
     if (role === 'host' && code === room) {
       return say('Das ist dein eigener Raum. Zum Testen den Code in einem zweiten Tab/Fenster oder auf einem anderen Gerät eingeben.');
@@ -323,7 +357,7 @@
 
   setInterval(() => {
     if (!peer || !links.size || state !== 'play') return;
-    const packet = { type: 'player', id: localId(), p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
+    const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
     if (role === 'host') broadcast(packet);
     else for (const conn of links.values()) send(conn, packet);
     if (role === 'host' && !sentWorld) {
@@ -334,9 +368,19 @@
 
   window.VoxelCraftMultiplayer = {
     disconnect,
+    publishProfile,
+    exportArchive: async () => {
+      await hydrateProfiles();
+      const self = localProfile();
+      if (self) playerProfiles.set(clientId, self);
+      if (role === 'host') persistProfiles();
+      return { roomCode: room || null, role: role || null, clientId, players: [...playerProfiles.entries()] };
+    },
+    get clientId() { return clientId; },
     get role() { return role; },
     get room() { return room; },
     get connectedPlayers() { return links.size; },
     get peerId() { return peer && peer.id; }
   };
+  say('PeerJS-Client v18 bereit · Raumcodes 6–8 Zeichen');
 })();
