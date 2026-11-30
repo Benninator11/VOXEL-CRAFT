@@ -13,24 +13,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install --no-save @playwright/test http-server
       - run: npx playwright install --with-deps chromium
       - name: Ten alternating debug and full Chromium browser runs
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          failures=0
           for round in $(seq 1 10); do
             echo "========== DEBUG ROUND $round =========="
-            node tests/debug-check.js --round "$round"
+            if ! node tests/debug-check.js --round "$round"; then
+              echo "DEBUG ROUND $round FAILED"
+              failures=$((failures + 1))
+            fi
             if (( round % 2 == 1 )); then
               echo "========== FULL DESKTOP CHROMIUM RUN $round =========="
-              npm run test:desktop
+              if (( round == 1 )); then
+                if ! RUN_LIVE_PEER_TESTS=1 npm run test:desktop; then failures=$((failures + 1)); fi
+              else
+                if ! npm run test:desktop; then failures=$((failures + 1)); fi
+              fi
             else
               echo "========== FULL MOBILE CHROMIUM RUN $round =========="
-              npm run test:mobile
+              if ! npm run test:mobile; then failures=$((failures + 1)); fi
             fi
           done
+          echo "Alternating run failures: $failures"
+          test "$failures" -eq 0
       - name: Upload browser traces on failure
         if: failure()
         uses: actions/upload-artifact@v4
