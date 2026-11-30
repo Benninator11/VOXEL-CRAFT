@@ -1,7 +1,11 @@
 'use strict';
 // ===== Ultra-hochaufloesender 256x256-Materialatlas mit prozeduralen Mikrodetails =====
 // 16x so viele Texel pro Blockseite; Grundmuster plus hochaufloesender Material-Detail-Layer.
-const TS = 256, AT = 16, PIXEL_SCALE = TS / 16;
+// Touch-Geräte bekommen einen 2048²-Atlas: einige mobile WebGL-Treiber
+// verlieren bei 4096²-Texturen den Kontext oder rendern nur noch schwarz.
+const TOUCH_RENDERER = (navigator.maxTouchPoints || 0) > 0 ||
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const TS = TOUCH_RENDERER ? 128 : 256, AT = 16, PIXEL_SCALE = TS / 16;
 const atlas = document.createElement('canvas');
 atlas.width = atlas.height = TS * AT;
 const actx = atlas.getContext('2d', { willReadFrequently: true });
