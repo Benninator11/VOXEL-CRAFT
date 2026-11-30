@@ -237,7 +237,11 @@ async function saveGame(manual) {
     await DB.put('meta', await pack(meta));
     await flushEdits();
     const mp = window.VoxelCraftMultiplayer;
-    if (mp && mp.role) await DB.put('mp-player-profile', await pack(captureMultiplayerProfile()));
+    if (mp && mp.role) {
+      const profile = captureMultiplayerProfile();
+      await DB.put('mp-player-profile', await pack(profile));
+      if (typeof mp.publishProfile === 'function') mp.publishProfile(profile);
+    }
     if (saveErr) throw new Error('Ein Teil der Weltänderungen konnte nicht gespeichert werden');
     saveErr = false;
     success = true;
@@ -328,7 +332,7 @@ async function exportMultiplayerJSON() {
   const mp = window.VoxelCraftMultiplayer;
   const storedProfiles = await loadMultiplayerProfiles();
   const session = mp && typeof mp.exportArchive === 'function'
-    ? mp.exportArchive()
+    ? await mp.exportArchive()
     : { roomCode: null, role: null, clientId: null, players: [] };
   const profileRows = new Map(storedProfiles);
   for (const row of session.players || []) if (Array.isArray(row) && typeof row[0] === 'string') profileRows.set(row[0], row[1]);
