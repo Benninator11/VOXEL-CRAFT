@@ -233,7 +233,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
  <div class="menubox">
   <button id="bCont">Spielstand fortsetzen</button>
   <input type="text" id="seed" placeholder="Welt-Seed (leer = zufällig)"/>
-  <button id="bNew">Neue Welt</button><div class="world-files"><button id="bExportWorld">Welt als .json herunterladen</button><button id="bImportWorld">Welt aus .json laden</button><input id="worldImportFile" type="file" accept=".json,application/json" hidden></div><div class="world-files multiplayer-files"><button id="bExportMultiplayer">Mehrspieler-Welt mit Spielerständen herunterladen</button></div><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><input type="text" id="mpRoom" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Raum-Code (6–8 Zeichen)"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">PeerJS-Client v18 · Raumcodes 6–8 Zeichen</div><div id="mpPlayers"></div></div>
+  <button id="bNew">Neue Welt</button><div class="world-files"><button id="bExportWorld">Welt als .json herunterladen</button><button id="bImportWorld">Welt aus .json laden</button><input id="worldImportFile" type="file" accept=".json,application/json" hidden></div><div class="world-files multiplayer-files"><button id="bExportMultiplayer">Mehrspieler-Welt mit Spielerständen herunterladen</button></div><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><input type="text" id="mpRoom" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Raum-Code (6–8 Zeichen)"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">PeerJS-Client v19 · Raumcodes 6–8 Zeichen</div><div id="mpPlayers"></div></div>
  </div>
  <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bewegen · <kbd>2×W</kbd> sprinten · <kbd>Shift</kbd> schleichen · <kbd>Space</kbd> springen<br>Linksklick abbauen/angreifen · Rechtsklick platzieren/essen · <kbd>F</kbd> benutzen<br><kbd>E</kbd> Inventar &amp; Handwerk · <kbd>M</kbd> Karte · <kbd>1-9</kbd> Hotbar · <kbd>F3</kbd> Debug</div>
  <div class="ver">VoxelCraft 0.4 – Wildnis-Update</div>
@@ -261,6 +261,6 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="core.js"></script>
 <script src="game.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
-<script src="multiplayer.js?v=18"></script>
+<script src="multiplayer.js?v=19"></script>
 </body>
 </html>
