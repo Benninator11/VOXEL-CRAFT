@@ -233,7 +233,7 @@ async function saveGame(manual) {
   saving = true;
   let success = false;
   try {
-    const meta = { ws: G.worldSpawn, seed: SEED, seedStr: G.seedStr, t: G.t, xp: G.xp, sp: G.sp, kills: G.kills, sk: G.sk, hot, inv, chests: [...chestData], craftGrid, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, spawn: P.spawn } };
+    const meta = { ws: G.worldSpawn, seed: SEED, seedStr: G.seedStr, t: G.t, xp: G.xp, sp: G.sp, kills: G.kills, sk: G.sk, hot, inv, chests: [...chestData], craftGrid, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, stamCd: P.stamCd || 0, spawn: P.spawn } };
     await DB.put('meta', await pack(meta));
     await flushEdits();
     const mp = window.VoxelCraftMultiplayer;
@@ -694,6 +694,7 @@ function step(dt) {
   const ix = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touchAxisX, -1, 1), iz = clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touchAxisY, -1, 1);
   let wx = f[0] * iz + r[0] * ix, wz = f[1] * iz + r[1] * ix; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   const sneak = keys.ShiftLeft || keys.ShiftRight, moving = l > 0;
+  const staminaBefore = P.stam;
   P.stamCd = Math.max(0, (P.stamCd || 0) - dt);
   P.sprint = !sneak && iz > 0 && P.stam > 0 && P.stamCd <= 0 && (P.sprintKey || keys.ControlLeft);
   if (!moving || P.stam <= 0) P.sprint = false;
@@ -717,7 +718,6 @@ function step(dt) {
   const hdrain = (P.sprint ? 2.2 : 1) * dt / 30, tdrain = (P.sprint ? 1.6 : 1) * dt / 22;
   P.hunger = Math.max(0, P.hunger - hdrain); P.thirst = Math.max(0, P.thirst - tdrain);
   if (W.rain && getB(Math.floor(P.x), Math.floor(P.y + 2), Math.floor(P.z), 0) === 0 && surfaceY(P.x, P.z) <= P.y + 2) P.thirst = Math.min(20, P.thirst + dt * 0.7);
-  const staminaBefore = P.stam;
   if (P.sprint) P.stam = Math.max(0, P.stam - 15 * dt);
   else if (P.stamCd <= 0 && !(keys.Space && P.inWater)) P.stam = Math.min(maxStam(), P.stam + 12 * dt);
   if (staminaBefore > 0 && P.stam <= 0) { P.stamCd = 20; P.sprint = false; note('Ausdauer erschöpft · Erholung 20 s'); }
