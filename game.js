@@ -291,10 +291,11 @@ async function exportWorldJSON() {
   note('Welt als JSON exportiert');
 }
 async function importWorldJSON(file) {
+  if (window.VoxelCraftMultiplayer) window.VoxelCraftMultiplayer.disconnect();
   if (!file || file.size > 50 * 1024 * 1024) throw new Error('Datei fehlt oder ist größer als 50 MB');
   const data = JSON.parse(await file.text());
-  if (!data || data.format !== 'VOXELCRAFT_WORLD' || data.version !== 1 || !data.meta || !Array.isArray(data.chunks)) throw new Error('Ungültige oder nicht unterstützte VoxelCraft-Weltd atei');
-  if (!Number.isInteger(data.meta.seed) || !Array.isArray(data.meta.inv) || !data.meta.p) throw new Error('Die Weltd atei ist unvollständig');
+  if (!data || data.format !== 'VOXELCRAFT_WORLD' || data.version !== 1 || !data.meta || !Array.isArray(data.chunks)) throw new Error('Ungültige oder nicht unterstützte VoxelCraft-Weltdatei');
+  if (!Number.isInteger(data.meta.seed) || !Array.isArray(data.meta.inv) || !data.meta.p) throw new Error('Die Weltdatei ist unvollständig');
   for (const row of data.chunks) {
     if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[1] || typeof row[1] !== 'object') throw new Error('Ungültige Chunk-Daten');
   }
