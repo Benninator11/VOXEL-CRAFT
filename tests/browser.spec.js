@@ -112,6 +112,8 @@ test('Exhausted stamina starts a 20-second recovery cooldown', async ({ page }) 
 
 test('World can be exported and imported as JSON', async ({ page }) => {
   await startWorld(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
   await page.locator('#bQuit').click();
   await expect(page.locator('#menu')).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
