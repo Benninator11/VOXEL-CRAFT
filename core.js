@@ -98,15 +98,19 @@ function genChunk(cx, cz) {
     const tx = wx + warpX, tz = wz + warpZ;
     const c = fbm(tx * 0.0022, tz * 0.0022, 4, 7);
     const t2 = ctr(fbm(tx * 0.0035 + 300, tz * 0.0035, 3, 11)), m2 = ctr(fbm(tx * 0.0045, tz * 0.0045 + 300, 3, 13));
-    const rough = fbm(tx * 0.008, tz * 0.008, 2, 17), hills = fbm(tx * 0.015, tz * 0.015, 4, 5), mval = fbm(tx * 0.005, tz * 0.005, 3, 23);
-    const ridgeNoise = fbm(tx * 0.012, tz * 0.012, 3, 83), ridge = Math.pow(1 - Math.abs(ridgeNoise * 2 - 1), 1.7);
-    let mt = unit(Math.max(0, mval - 0.52) * 3) * (0.25 + ridge * 0.85), h, biome, waterLevel = SEA;
+    const rough = fbm(tx * 0.008, tz * 0.008, 3, 17), hills = fbm(tx * 0.009, tz * 0.009, 4, 5), mval = fbm(tx * 0.0045, tz * 0.0045, 4, 23);
+    const ridgeNoise = fbm(tx * 0.010, tz * 0.010, 4, 83), ridge = Math.pow(1 - Math.abs(ridgeNoise * 2 - 1), 1.25);
+    const mountainMask = sm(unit((mval - 0.49) / 0.20));
+    let mt = mountainMask * (0.18 + ridge * 1.05), h, biome, waterLevel = SEA;
     const ocean = c < 0.4;
     if (ocean) { h = Math.max(4, SEA - 2 - (0.4 - c) * 70); mt = 0; }
     else {
       const inl = sm(unit((c - 0.385) / 0.13));
-      h = SEA - 1 + inl * 3 + (c - 0.4) * 22 + (hills - 0.5) * (5 + rough * 18) * inl + mt * 34 * inl;
-      h += (fbm(tx * 0.045, tz * 0.045, 2, 87) - 0.5) * (2 + 3 * mt) * inl;
+      const plainRoll = (hills - 0.5) * (3.5 + rough * 11);
+      const mountainRidge = Math.pow(ridge, 1.45) * mt * 9;
+      const foothills = (fbm(tx * 0.022, tz * 0.022, 3, 117) - 0.5) * (2 + mt * 5);
+      h = SEA - 1 + inl * 3 + (c - 0.4) * 22 + plainRoll * inl + mt * 39 * inl + mountainRidge * inl + foothills * inl;
+      h += (fbm(tx * 0.035, tz * 0.035, 3, 87) - 0.5) * (1.5 + 2.5 * mt) * inl;
       mt *= inl;
     }
     if (ocean) biome = 10;
@@ -163,7 +167,7 @@ function genChunk(cx, cz) {
       else if (depth === 0) id = top;
       else if (depth <= sd) id = biome === 8 ? [21, 29, 20, 21, 20, 29][y % 6] : sub;
       else if (y > 4) { const o = hash3(wx, y, wz, 777); if (o < 0.012 && y < 50) id = 9; else if (o > 0.994 && y < 32) id = 10; else if (o < 0.02 && y < 36) id = hash3(wx, y, wz, 778) < 0.5 ? 22 : 3; }
-      if (y > 4 && y < h - 2 && Math.abs(noise3(wx * 0.07, y * 0.1, wz * 0.07, 41) - 0.5) < 0.06 && Math.abs(noise3(wx * 0.07, y * 0.1, wz * 0.07, 59) - 0.5) < 0.07) id = 0;
+      if (y > 4 && y < h - 2) { const caveA = Math.abs(noise3(wx * 0.038, y * 0.052, wz * 0.038, 41) - 0.5), caveB = Math.abs(noise3(wx * 0.041 + 37, y * 0.058, wz * 0.041 - 19, 59) - 0.5); if (caveA < 0.075 && caveB < 0.082) id = 0; }
       b[idx(x, y, z)] = id;
     }
     for (let y = h + 1; y <= (river || lake ? waterLevel : SEA); y++) b[idx(x, y, z)] = 5;
