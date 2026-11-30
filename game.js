@@ -2,7 +2,7 @@
 // ===== Voxel Survival: Gameplay =====
 const $ = (id) => document.getElementById(id);
 const TEST = location.search.includes('test');
-const TOUCH_DEVICE = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.matchMedia('(max-width: 900px)').matches || new URLSearchParams(location.search).has('touch');
+const TOUCH_DEVICE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0 && window.matchMedia('(pointer:coarse)').matches);
 const settings = { rd: 6, fov: 75, sens: 1, fog: 1, vol: 0.5, cb: false, rm: false, cap: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('vs_settings') || '{}')); } catch (e) { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('vs_settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } };
@@ -95,7 +95,7 @@ const RECIPES = [
 // ---------- Zustand ----------
 let state = 'menu', uiDirty = true, saveErr = false;
 const G = { t: 0.08, seedStr: '', xp: 0, sp: 0, kills: 0, acts: 0, sk: { dmg: 0, stam: 0, craft: 0, luck: 0 }, bossSpawned: false };
-const P = { x: 0, y: 40, z: 0, px: 0, py: 40, pz: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, og: false, hp: 20, hunger: 20, thirst: 20, stam: 100, o2: 10, fallMax: 40, sprint: false, atk: 0, swing: 0, inv: 0, spawn: null, target: null, deathPos: null, inWater: false, head: false, drown: 0, starve: 0, step: 0, sleepMsg: 0, rcd: 0, lastW: 0, sprintKey: false };
+const P = { x: 0, y: 40, z: 0, px: 0, py: 40, pz: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, og: false, hp: 20, hunger: 20, thirst: 20, stam: 100, stamCd: 0, o2: 10, fallMax: 40, sprint: false, atk: 0, swing: 0, inv: 0, spawn: null, target: null, deathPos: null, inWater: false, head: false, drown: 0, starve: 0, step: 0, sleepMsg: 0, rcd: 0, lastW: 0, sprintKey: false };
 const W = { rain: false, timer: 150, flash: 0 };
 let mobs = [], ents = [], parts = [], fuses = [], brk = null, craftBusy = false;
 const chestData = new Map(), craftGrid = new Array(9).fill(null);
@@ -186,7 +186,7 @@ function captureMultiplayerProfile() {
     xp: G.xp, sp: G.sp, kills: G.kills, sk: { ...G.sk },
     chests: [...chestData].map(([k, values]) => [k, values.map(s => s ? { ...s } : null)]),
     craftGrid: craftGrid.map(s => s ? { ...s } : null),
-    p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, spawn: P.spawn ? { ...P.spawn } : null }
+    p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, stamCd: P.stamCd || 0, spawn: P.spawn ? { ...P.spawn } : null }
   };
 }
 async function loadMultiplayerProfile(seed) {
@@ -268,6 +268,56 @@ async function loadGame() {
   return true;
 }
 
+async function exportWorldJSON() {
+  if (!DB.db) throw new Error('Lokaler Speicher ist nicht verfügbar');
+  if (state !== 'menu') {
+    const ok = await saveGame(false);
+    if (!ok) throw new Error('Spielstand konnte vor dem Export nicht gespeichert werden');
+  }
+  const meta = await unpack(await DB.get('meta'));
+  if (!meta) throw new Error('Es wurde noch kein Spielstand gefunden');
+  const chunksOut = [];
+  for (const key of await DB.keys()) {
+    const name = String(key);
+    if (name.startsWith('c:')) chunksOut.push([name.slice(2), await unpack(await DB.get(key))]);
+  }
+  const profileRecord = await DB.get('mp-player-profile');
+  const profile = profileRecord ? await unpack(profileRecord) : null;
+  const payload = { format: 'VOXELCRAFT_WORLD', version: 1, exportedAt: new Date().toISOString(), seed: meta.seed, seedStr: meta.seedStr, meta, chunks: chunksOut, multiplayerProfile: profile };
+  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'voxelcraft-' + String(meta.seedStr || meta.seed || 'world').replace(/[^a-z0-9_-]/gi, '_') + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  note('Welt als JSON exportiert');
+}
+async function importWorldJSON(file) {
+  if (!file || file.size > 50 * 1024 * 1024) throw new Error('Datei fehlt oder ist größer als 50 MB');
+  const data = JSON.parse(await file.text());
+  if (!data || data.format !== 'VOXELCRAFT_WORLD' || data.version !== 1 || !data.meta || !Array.isArray(data.chunks)) throw new Error('Ungültige oder nicht unterstützte VoxelCraft-Weltd atei');
+  if (!Number.isInteger(data.meta.seed) || !Array.isArray(data.meta.inv) || !data.meta.p) throw new Error('Die Weltd atei ist unvollständig');
+  for (const row of data.chunks) {
+    if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[1] || typeof row[1] !== 'object') throw new Error('Ungültige Chunk-Daten');
+  }
+  await DB.clear();
+  await DB.put('meta', await pack(data.meta));
+  for (const [key, edits] of data.chunks) await DB.put('c:' + key, await pack(edits));
+  if (data.multiplayerProfile) await DB.put('mp-player-profile', await pack(data.multiplayerProfile));
+  chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
+  if (!await loadGame()) throw new Error('Importierter Spielstand konnte nicht geladen werden');
+  begin(false);
+  note('Welt erfolgreich importiert');
+}
+$('bExportWorld').addEventListener('click', async () => {
+  try { await exportWorldJSON(); } catch (error) { console.error(error); note('Export fehlgeschlagen: ' + error.message, 5000); }
+});
+$('bImportWorld').addEventListener('click', () => $('worldImportFile').click());
+$('worldImportFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  if (!confirm('Aktuellen lokalen Spielstand durch diese Welt ersetzen?')) { e.target.value = ''; return; }
+  try { await importWorldJSON(file); } catch (error) { console.error(error); note('Import fehlgeschlagen: ' + error.message, 5000); }
+  e.target.value = '';
+});
+
 // ---------- Physik (gemeinsam für Spieler und Mobs) ----------
 function collides(x, y, z, w, h) {
   const hw = w / 2;
@@ -321,7 +371,7 @@ function respawn(tp) {
   const sp = P.spawn || G.worldSpawn || { x: 0.5, z: 0.5 };
   ensureAround(sp.x, sp.z);
   P.x = sp.x; P.z = sp.z; P.y = surfaceY(sp.x, sp.z) + 0.05; P.vx = P.vy = P.vz = 0;
-  P.hp = 20; P.hunger = 20; P.thirst = 20; P.stam = maxStam(); P.o2 = 10; P.fallMax = P.y; P.px = P.x; P.py = P.y; P.pz = P.z;
+  P.hp = 20; P.hunger = 20; P.thirst = 20; P.stam = maxStam(); P.stamCd = 0; P.o2 = 10; P.fallMax = P.y; P.px = P.x; P.py = P.y; P.pz = P.z;
   mobs = mobs.filter((m) => Math.hypot(m.x - P.x, m.z - P.z) > 20);
   if (tp && P.deathPos) { ensureAround(P.deathPos.x, P.deathPos.z); P.x = P.deathPos.x; P.z = P.deathPos.z; P.y = Math.max(P.deathPos.y, surfaceY(P.x, P.z)); P.px = P.x; P.py = P.y; P.pz = P.z; }
   state = 'play'; hideAll(); lock();
@@ -643,7 +693,8 @@ function step(dt) {
   const ix = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touchAxisX, -1, 1), iz = clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touchAxisY, -1, 1);
   let wx = f[0] * iz + r[0] * ix, wz = f[1] * iz + r[1] * ix; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   const sneak = keys.ShiftLeft || keys.ShiftRight, moving = l > 0;
-  P.sprint = !sneak && iz > 0 && P.stam > 0 && (P.sprintKey || keys.ControlLeft);
+  P.stamCd = Math.max(0, (P.stamCd || 0) - dt);
+  P.sprint = !sneak && iz > 0 && P.stam > 0 && P.stamCd <= 0 && (P.sprintKey || keys.ControlLeft);
   if (!moving || P.stam <= 0) P.sprint = false;
   let spd = sneak ? 1.8 : P.sprint ? 6.6 : 4.3;
   P.inWater = getB(Math.floor(P.x), Math.floor(P.y + 0.4), Math.floor(P.z), 0) === 5;
@@ -665,7 +716,11 @@ function step(dt) {
   const hdrain = (P.sprint ? 2.2 : 1) * dt / 30, tdrain = (P.sprint ? 1.6 : 1) * dt / 22;
   P.hunger = Math.max(0, P.hunger - hdrain); P.thirst = Math.max(0, P.thirst - tdrain);
   if (W.rain && getB(Math.floor(P.x), Math.floor(P.y + 2), Math.floor(P.z), 0) === 0 && surfaceY(P.x, P.z) <= P.y + 2) P.thirst = Math.min(20, P.thirst + dt * 0.7);
-  if (P.sprint) P.stam = Math.max(0, P.stam - 15 * dt); else if (!(keys.Space && P.inWater)) P.stam = Math.min(maxStam(), P.stam + 12 * dt);
+  const staminaBefore = P.stam;
+  if (P.sprint) P.stam = Math.max(0, P.stam - 15 * dt);
+  else if (P.stamCd <= 0 && !(keys.Space && P.inWater)) P.stam = Math.min(maxStam(), P.stam + 12 * dt);
+  if (staminaBefore > 0 && P.stam <= 0) { P.stamCd = 20; P.sprint = false; note('Ausdauer erschöpft · Erholung 20 s'); }
+
   if (P.hunger >= 15 && P.thirst >= 10 && P.hp < 20) P.hp = Math.min(20, P.hp + dt * 0.5);
   if (P.hunger <= 0 || P.thirst <= 0) { P.starve += dt; if (P.starve >= 2) { P.starve = 0; damagePlayer(1, P.hunger <= 0 ? 'Verhungert' : 'Verdurstet', true); } } else P.starve = 0;
   if (P.head) { P.o2 -= dt; if (P.o2 <= 0) { P.o2 = 0; P.drown += dt; if (P.drown >= 1) { P.drown = 0; damagePlayer(2, 'Ertrunken', true); } } } else { P.o2 = Math.min(10, P.o2 + dt * 4); P.drown = 0; }
@@ -953,6 +1008,14 @@ function drawBigMap() {
 
 // ---------- HUD / UI ----------
 const hotEl = $('hot'); for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'slot'; hotEl.appendChild(d); }
+hotEl.addEventListener('click', (e) => {
+  const slot = e.target.closest('.slot');
+  if (!slot || state !== 'play') return;
+  const index = [...hotEl.children].indexOf(slot);
+  if (index < 0 || index > 8) return;
+  hot = index; uiDirty = true; heldLabel();
+});
+
 const rarity = (s) => (s.e ? 3 : ITEMS[s.id] && ITEMS[s.id].r === 2 ? 2 : ITEMS[s.id] && ITEMS[s.id].r === 1 ? 1 : 0);
 function tip(s) {
   const it = info(s.id), t = ITEMS[s.id]; let o = it.n;
@@ -1079,7 +1142,7 @@ function heldLabel() { const s = held(), e = $('held'); if (!s) { e.style.opacit
 let hudT = 0;
 function updateHUD() {
   const set = (cls, v, mx, txt) => { const b = document.querySelector('.bar.' + cls); b.firstElementChild.style.width = (100 * v / mx) + '%'; b.lastElementChild.textContent = txt; };
-  set('hp', P.hp, 20, 'Leben ' + Math.ceil(P.hp)); set('hu', P.hunger, 20, 'Hunger ' + Math.ceil(P.hunger)); set('th', P.thirst, 20, 'Durst ' + Math.ceil(P.thirst)); set('st', P.stam, maxStam(), 'Ausdauer ' + Math.ceil(P.stam));
+  set('hp', P.hp, 20, 'Leben ' + Math.ceil(P.hp)); set('hu', P.hunger, 20, 'Hunger ' + Math.ceil(P.hunger)); set('th', P.thirst, 20, 'Durst ' + Math.ceil(P.thirst)); set('st', P.stam, maxStam(), P.stamCd > 0 ? 'Erholung ' + Math.ceil(P.stamCd) + ' s' : 'Ausdauer ' + Math.ceil(P.stam));
   const ox = document.querySelector('.bar.ox'); ox.classList.toggle('hidden', P.o2 >= 10); set('ox', P.o2, 10, 'Luft ' + Math.ceil(P.o2));
   const biome = BIOMES[(getChunk(Math.floor(P.x) >> 4, Math.floor(P.z) >> 4) || { bm: [0] }).bm[(Math.floor(P.z) & 15) * 16 + (Math.floor(P.x) & 15)] || 0];
   const hh = Math.floor(((G.t * 24 + 6) % 24)), mm = Math.floor((((G.t * 24 + 6) % 24) - hh) * 60);
