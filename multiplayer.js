@@ -9,7 +9,18 @@
   const remotes = new Map();
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
   let pendingTimer = null, hostAttempts = 0, worldReceived = false, netRetries = 0;
-  const clientId = (() => { try { let id = sessionStorage.getItem('voxelcraft-client-id'); if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : 'vc-' + Date.now().toString(36) + Math.random().toString(36).slice(2); sessionStorage.setItem('voxelcraft-client-id', id); } return id; } catch (_) { return 'vc-' + Math.random().toString(36).slice(2); } })();
+  const initialJoinCode = (() => { try { return new URLSearchParams(window.location.search).get('join') || ''; } catch (_) { return ''; } })();
+  const clientId = (() => { try {
+    // window.open kann sessionStorage des Hosts kopieren. Ein Auto-Join-Tab
+    // bekommt deshalb einmalig eine eigene Spieler-ID.
+    if (initialJoinCode && !sessionStorage.getItem('voxelcraft-autojoin-tab')) {
+      sessionStorage.setItem('voxelcraft-autojoin-tab', '1');
+      sessionStorage.removeItem('voxelcraft-client-id');
+    }
+    let id = sessionStorage.getItem('voxelcraft-client-id');
+    if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : 'vc-' + Date.now().toString(36) + Math.random().toString(36).slice(2); sessionStorage.setItem('voxelcraft-client-id', id); }
+    return id;
+  } catch (_) { return 'vc-' + Math.random().toString(36).slice(2); } })();
   const playerProfiles = new Map();
   async function hydrateProfiles() {
     if (!window.VoxelCraftSave || !window.VoxelCraftSave.loadMultiplayerProfiles) return;
@@ -63,6 +74,14 @@
     if (status) status.textContent = message;
     console.info('[VoxelCraft Multiplayer]', message);
   };
+  function updateRoomDisplay() {
+    const box = $('mpCodeDisplay'), value = $('mpCodeValue');
+    if (!box || !value) return;
+    const visible = !!room && (role === 'host' || role === 'guest');
+    value.textContent = room || '--------';
+    box.classList.toggle('active', visible);
+    box.setAttribute('aria-hidden', visible ? 'false' : 'true');
+  }
   const makeRoomCode = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const bytes = new Uint8Array(8);
@@ -260,7 +279,7 @@
       peer = null;
       try { old.destroy(); } catch (_) {}
     }
-    role = null; room = ''; sentWorld = false; worldReceived = false; hostAttempts = 0; netRetries = 0;
+    role = null; room = ''; sentWorld = false; worldReceived = false; hostAttempts = 0; netRetries = 0; updateRoomDisplay();
   }
   function listenPeer(candidate, stage, retry) {
     candidate.on('disconnected', () => {
@@ -275,6 +294,7 @@
         try { candidate.destroy(); } catch (_) {}
         room = makeRoomCode();
         $('mpRoom').value = room;
+        updateRoomDisplay();
         say('Raumcode war belegt · neuer Code wird erstellt …');
         pendingTimer = setTimeout(createHostPeer, 400);
         return;
@@ -306,6 +326,7 @@
       ready = true; clearTimeout(timer);
       if (peer !== candidate) return;
       $('mpRoom').value = room;
+      updateRoomDisplay();
       say('Raum bereit · Code ' + room + ' · jetzt Neue Welt starten');
       console.info('[VoxelCraft Multiplayer] Host peer id:', id);
     });
@@ -318,6 +339,7 @@
     role = 'host';
     room = makeRoomCode();
     $('mpRoom').value = room;
+    updateRoomDisplay();
     createHostPeer();
   });
   function startJoin(code) {
@@ -342,12 +364,20 @@
     if (typeof Peer === 'undefined') return say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
     const code = $('mpRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length < 6 || code.length > 8) return say('Bitte einen gültigen Raum-Code mit 6 bis 8 Zeichen eingeben.');
-    // Eigenen Raum nicht im selben Tab beitreten: das würde den Host-Peer zerstören.
+    // Den eigenen Host nicht ersetzen: automatisch einen getrennten Gast-Tab öffnen.
     if (role === 'host' && code === room) {
-      return say('Das ist dein eigener Raum. Zum Testen den Code in einem zweiten Tab/Fenster oder auf einem anderen Gerät eingeben.');
+      const target = new URL(window.location.href);
+      target.searchParams.set('join', code);
+      target.hash = '';
+      const tab = window.open(target.toString(), '_blank');
+      if (!tab) return say('Pop-up blockiert · erlaube ein neues Tab für voxelcraft.github.io und versuche es erneut.');
+      try { tab.opener = null; } catch (_) {}
+      return say('Dein Raum bleibt hier offen · ein zweiter Tab tritt mit Code ' + code + ' bei.');
     }
     disconnect();
     role = 'guest';
+    room = code;
+    updateRoomDisplay();
     startJoin(code);
   });
 
@@ -371,6 +401,18 @@
     }
   }, 100);
 
+  $('mpCopyCode').addEventListener('click', async () => {
+    if (!room) return say('Noch kein aktiver Raumcode vorhanden.');
+    try {
+      await navigator.clipboard.writeText(room);
+      say('Raumcode ' + room + ' wurde kopiert.');
+    } catch (_) {
+      const input = $('mpRoom');
+      input.focus(); input.select();
+      say('Raumcode ist markiert · kopiere ihn mit Strg+C.');
+    }
+  });
+
   window.VoxelCraftMultiplayer = {
     disconnect,
     publishProfile,
@@ -387,5 +429,21 @@
     get connectedPlayers() { return links.size; },
     get peerId() { return peer && peer.id; }
   };
-  say('PeerJS-Client v19 bereit · Raumcodes 6–8 Zeichen');
+  say('PeerJS-Client v20 bereit · Raumcodes 6–8 Zeichen');
+  updateRoomDisplay();
+  if (initialJoinCode) {
+    const code = initialJoinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('join');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (_) {}
+    if (code.length < 6 || code.length > 8) say('Ungültiger Beitrittslink · Raumcodes müssen 6 bis 8 Zeichen haben.');
+    else if (typeof Peer === 'undefined') say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
+    else {
+      role = 'guest'; room = code; $('mpRoom').value = code; updateRoomDisplay();
+      say('Trete Raum ' + code + ' bei …');
+      startJoin(code);
+    }
+  }
 })();
