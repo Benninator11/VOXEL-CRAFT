@@ -81,9 +81,9 @@ const checks = [
     ['archive warns that the live connection is not embedded', () => files.game.includes('Eine aktive PeerJS-Verbindung wird nicht gespeichert')]
   ],
   [
-    ['atlas remains 32 px per tile', () => files.textures.includes('const TS = 32, AT = 16')],
-    ['atlas canvas is 512 square', () => files.textures.includes('atlas.width = atlas.height = TS * AT')],
-    ['material textures add variation', () => ['tile(T.grassTop','tile(T.stone','tile(T.water','tile(T.leaves'].every(x => files.textures.includes(x))],
+    ['atlas uses 64 px per tile', () => files.textures.includes('const TS = 64, AT = 16')],
+    ['atlas canvas is 1024 square', () => files.textures.includes('atlas.width = atlas.height = TS * AT') && files.textures.includes('const TS = 64')],
+    ['high-resolution material microdetail is applied', () => files.textures.includes('function addMaterialMicrodetail()') && files.textures.includes('addMaterialMicrodetail();') && ['grass','stone','wood','leaves','cobble'].every(x => files.textures.includes("'" + x + "'"))],
     ['filmic shader exists', () => files.core.includes('float filmic(float x)')],
     ['water shader uses reflections', () => files.core.includes('vec3 reflection') && files.core.includes('waterPass')],
     ['shader uniforms match renderer', () => ['waterPass','time'].every(x => files.core.includes("'" + x + "'"))]
