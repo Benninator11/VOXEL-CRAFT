@@ -966,9 +966,16 @@ function render(alpha) {
     const cx = fx.width * 0.5, cy = fx.height * 0.5, inner = Math.min(fx.width, fx.height) * 0.2, outer = Math.max(fx.width, fx.height) * 0.72;
     const vignette = fxc.createRadialGradient(cx, cy, inner, cx, cy, outer);
     vignette.addColorStop(0, 'rgba(5,9,8,0)');
-    vignette.addColorStop(0.72, 'rgba(5,9,8,0.035)');
-    vignette.addColorStop(1, 'rgba(3,6,9,0.22)');
+    vignette.addColorStop(0.72, 'rgba(5,9,8,0.025)');
+    vignette.addColorStop(1, 'rgba(3,6,9,0.19)');
     fxc.fillStyle = vignette; fxc.fillRect(0, 0, fx.width, fx.height);
+    // Sehr leichter Himmel-/Sonnen-Glow am oberen Bildrand; bewusst hinter dem HUD.
+    if (!P.head && dayK() > 0.15) {
+      const glow = fxc.createRadialGradient(cx, 0, 0, cx, 0, Math.max(fx.width, fx.height) * 0.72);
+      glow.addColorStop(0, 'rgba(255,232,185,' + (0.035 * dayK()) + ')');
+      glow.addColorStop(1, 'rgba(255,232,185,0)');
+      fxc.fillStyle = glow; fxc.fillRect(0, 0, fx.width, fx.height * 0.72);
+    }
   }
 }
 
