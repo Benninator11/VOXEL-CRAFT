@@ -1080,8 +1080,8 @@ if (TOUCH_DEVICE) {
     stick.style.transform='translate('+sx+'px,'+sy+'px)';
     const dead=0.12, magnitude=Math.hypot(moveX,moveY);
     const strength=magnitude<=dead?0:(magnitude-dead)/(1-dead);
-    const scale=magnitude>0?strength/magnitude:0;
-    touchAxisX=moveX*scale; touchAxisY=-moveY*scale;
+    const strengthScale=magnitude>0?strength/magnitude:0;
+    touchAxisX=moveX*strengthScale; touchAxisY=-moveY*strengthScale;
   };
   pad.addEventListener('pointerdown',e=>{if(state!=='play')return;e.preventDefault();moveId=e.pointerId;pad.setPointerCapture(moveId);const r=pad.getBoundingClientRect();moveRect={cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*0.34};applyMove(e.clientX,e.clientY);});
   pad.addEventListener('pointermove',e=>{if(e.pointerId===moveId){e.preventDefault();if(state==='play')applyMove(e.clientX,e.clientY);else resetMove();}});
