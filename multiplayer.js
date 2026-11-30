@@ -9,7 +9,7 @@
   const remotes = new Map();
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
   let pendingTimer = null, hostAttempts = 0, worldReceived = false, netRetries = 0;
-  const clientId = (() => { try { let id = localStorage.getItem('voxelcraft-client-id'); if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : 'vc-' + Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem('voxelcraft-client-id', id); } return id; } catch (_) { return 'vc-' + Math.random().toString(36).slice(2); } })();
+  const clientId = (() => { try { let id = sessionStorage.getItem('voxelcraft-client-id'); if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : 'vc-' + Date.now().toString(36) + Math.random().toString(36).slice(2); sessionStorage.setItem('voxelcraft-client-id', id); } return id; } catch (_) { return 'vc-' + Math.random().toString(36).slice(2); } })();
   const playerProfiles = new Map();
   async function hydrateProfiles() {
     if (!window.VoxelCraftSave || !window.VoxelCraftSave.loadMultiplayerProfiles) return;
@@ -387,5 +387,5 @@
     get connectedPlayers() { return links.size; },
     get peerId() { return peer && peer.id; }
   };
-  say('PeerJS-Client v18 bereit · Raumcodes 6–8 Zeichen');
+  say('PeerJS-Client v19 bereit · Raumcodes 6–8 Zeichen');
 })();
