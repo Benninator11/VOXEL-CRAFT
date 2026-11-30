@@ -52,13 +52,13 @@ const checks = [
   [
     ['own-room join opens a separate tab', () => files.multi.includes("window.open(target.toString(), '_blank')") && files.multi.includes("searchParams.set('join', code)")],
     ['own-room join preserves the host peer', () => files.multi.includes('Dein Raum bleibt hier offen') && files.multi.includes("window.open(target.toString(), '_blank')")],
-    ['auto-join URL initializes a guest', () => files.multi.includes("get('join')") && files.multi.includes('Trete Raum ' + " + code + ' bei …")],
+    ['auto-join URL initializes a guest', () => files.multi.includes("get('join')") && files.multi.includes("Trete Raum ' + code + ' bei …")],
     ['guest tab uses a distinct session client ID', () => files.multi.includes('voxelcraft-autojoin-tab') && files.multi.includes("sessionStorage.removeItem('voxelcraft-client-id')")],
     ['room code appears and supports clipboard copy', () => files.html.includes('id="mpCodeValue"') && files.multi.includes('navigator.clipboard.writeText(room)')],
     ['network retry limit exists', () => files.multi.includes('MAX_NET_RETRIES = 3')],
     ['network error classification exists', () => files.multi.includes('isNetworkError')],
     ['connection timeout is bounded', () => files.multi.includes('CONNECT_TIMEOUT = 30000')],
-    ['same-tab regression test exists', () => files.multiplayerTests.includes('without destroying the host')]
+    ['self-room opens second tab test exists', () => files.multiplayerTests.includes('without destroying the host')],
   ],
   [
     ['stable client ID is persisted', () => files.multi.includes('voxelcraft-client-id')],
