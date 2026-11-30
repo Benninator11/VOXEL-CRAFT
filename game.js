@@ -2,7 +2,7 @@
 // ===== Voxel Survival: Gameplay =====
 const $ = (id) => document.getElementById(id);
 const TEST = location.search.includes('test');
-const TOUCH_DEVICE = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const TOUCH_DEVICE = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.matchMedia('(max-width: 900px)').matches || new URLSearchParams(location.search).has('touch');
 const settings = { rd: 6, fov: 75, sens: 1, fog: 1, vol: 0.5, cb: false, rm: false, cap: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('vs_settings') || '{}')); } catch (e) { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('vs_settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } };
