@@ -1121,6 +1121,7 @@ addEventListener('mousemove', (e) => { if (state !== 'play' || (!TEST && documen
 addEventListener('mousedown', (e) => { if (state !== 'play') return; ac() && AC.resume(); if (e.button === 0) { mouseL = true; } if (e.button === 2) mouseR = true; });
 addEventListener('mouseup', (e) => { if (e.button === 0) mouseL = false; if (e.button === 2) mouseR = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => { e.preventDefault(); }, { capture: true });
 addEventListener('wheel', (e) => { if (state !== 'play') return; hot = (hot + (e.deltaY > 0 ? 1 : 8)) % 9; uiDirty = true; heldLabel(); });
  
 // ---------- Touch-Steuerung ----------
