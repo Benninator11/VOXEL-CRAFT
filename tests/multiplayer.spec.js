@@ -66,7 +66,7 @@ test('PeerJS guest: resolve room code, open data channel and send hello', async 
 });
 
 test('PeerJS cloud: two local peers establish a real WebRTC data channel', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop-chromium', 'Live PeerJS integration runs once on desktop Chromium.');
+  test.skip(process.env.RUN_LIVE_PEER_TESTS !== '1' || testInfo.project.name !== 'desktop-chromium', 'Live PeerJS integration runs once on desktop Chromium.');
   await page.goto('/');
   const result = await page.evaluate(async () => {
     if (typeof Peer === 'undefined') return { ok: false, error: 'PeerJS library missing from page' };
