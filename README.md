@@ -96,3 +96,12 @@ Der 60-FPS-Test auf echter Hardware steht aus (getestet nur per Software-Renderi
 - `npm run test:desktop` startet den vollständigen Desktop-Chromium-Lauf.
 - `npm run test:mobile` startet den vollständigen Mobil-Chromium-Lauf mit iPhone-Viewport und Touch-Eingabe.
 - Der optionale echte PeerJS-Internet-Smoke-Test ist mit `RUN_LIVE_PEER_TESTS=1` zuschaltbar.
+
+
+## Mehrspieler-Archiv
+- Über **Mehrspieler-Welt mit Spielerständen herunterladen** wird eine separate `.json`-Datei erstellt.
+- Das Archiv enthält die Weltdatei, den Raumcode als Metadatum und alle Spielerprofile, die der Host seit dem Beitritt oder dem letzten Speichern empfangen hat.
+- Nach dem Import kann der Host einen neuen Mehrspieler-Raum eröffnen. Die alte PeerJS-Verbindung selbst wird nicht gespeichert und muss neu aufgebaut werden.
+- Neue Räume verwenden achtstellige Codes; ältere sechsstellige Codes bleiben beim Beitreten kompatibel.
+- Den Host-Tab geöffnet lassen. Zum Beitreten vom selben Gerät einen zweiten Tab oder ein zweites Gerät verwenden.
+- In der Mehrspieler-Anzeige steht **PeerJS-Client v19**. Wenn diese Kennung fehlt, ist noch eine alte Seite oder ein alter Browser-Cache aktiv.
