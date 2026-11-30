@@ -1,6 +1,6 @@
 'use strict';
 // ===== Voxel Survival: Welt, Meshing, Rendering (keine Abhängigkeiten) =====
-const CS = 16, CH = 64, SEA = 20, VOL = CS * CS * CH;
+const CS = 16, CH = 96, SEA = 28, VOL = CS * CS * CH;
 const BIOMES = ['Ebene', 'Wald', 'Wüste', 'Gebirge', 'Tundra', 'Taiga', 'Dschungel', 'Savanne', 'Mesa', 'Sumpf', 'Ozean', 'Strand', 'Fluss'];
 // id: [name, farbe, härte]
 const BLOCKS = [
