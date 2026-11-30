@@ -53,8 +53,8 @@ function addMaterialMicrodetail() {
     [1, 'grass'], [2, 'grassSide'], [3, 'dirt'], [4, 'stone'],
     [5, 'sand'], [6, 'water'], [7, 'wood'], [8, 'woodEnd'],
     [9, 'leaves'], [10, 'planks'], [11, 'oreCoal'], [12, 'oreIron'],
-    [13, 'cobble'], [14, 'glass'], [18, 'snow'], [19, 'ice'],
-    [20, 'redSand'], [21, 'clay'], [22, 'gravel'], [25, 'wood']
+    [13, 'cobble'], [14, 'glass'], [60, 'snow'], [61, 'ice'],
+    [62, 'redSand'], [63, 'clay'], [64, 'gravel'], [68, 'wood'], [69, 'woodEnd']
   ];
   const hash = (x, y, t) => {
     let n = Math.imul(x + t * 131, 374761393) ^ Math.imul(y + t * 977, 668265263);
