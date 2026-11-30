@@ -1024,8 +1024,8 @@ function show(s) { hideAll(); $(s).classList.remove('hidden'); }
 function lock() { if (TEST || TOUCH_DEVICE) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
 function pause() { if (state !== 'play') return; state = 'paused'; mouseL = mouseR = false; show('pause'); $('sRd').value = settings.rd; $('sFog').value = settings.fog; $('sFov').value = settings.fov; $('sSens').value = settings.sens; $('sVol').value = settings.vol; $('sCb').checked = settings.cb; $('sRm').checked = settings.rm; $('sCap').checked = settings.cap; }
 function resume() { state = 'play'; hideAll(); lock(); }
-function openInv() { state = 'inv'; selSlot = null; show('inv'); renderInv(); if (document.exitPointerLock) document.exitPointerLock(); }
-function openMap() { state = 'map'; show('mapS'); drawBigMap(); if (document.exitPointerLock) document.exitPointerLock(); }
+function openInv() { if (TOUCH_DEVICE) { keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false; keys.Space=false; mouseL=mouseR=false; } state = 'inv'; selSlot = null; show('inv'); renderInv(); if (document.exitPointerLock) document.exitPointerLock(); }
+function openMap() { if (TOUCH_DEVICE) { keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false; keys.Space=false; mouseL=mouseR=false; } state = 'map'; show('mapS'); drawBigMap(); if (document.exitPointerLock) document.exitPointerLock(); }
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && state === 'play' && !TEST && !TOUCH_DEVICE) pause(); });
 addEventListener('blur', () => { if (state === 'play' && !TEST) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); } });
@@ -1088,12 +1088,13 @@ if (TOUCH_DEVICE) {
   $('touchHotPrev').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cycleHot(-1);});
   $('touchHotNext').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cycleHot(1);});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){resetMove();keys.Space=false;mouseL=mouseR=false;keys.ControlLeft=false;sprintToggle=false;}});
-  const originalPause=pause;
 }
 
 canvas.addEventListener('click', () => { if (state === 'play' && !TEST && !TOUCH_DEVICE && document.pointerLockElement !== canvas) lock(); });
 
 // Menüs
+$('touchCloseInv').onclick = () => { if(state==='inv'){state='play';hideAll();saveGame();} };
+$('touchCloseMap').onclick = () => { if(state==='map'){state='play';hideAll();} };
 $('bRes').onclick = resume; $('bSave').onclick = () => saveGame(true);
 $('bQuit').onclick = async () => { await saveGame(); state = 'menu'; $('hud').classList.add('hidden'); initMenuWorld(); show('menu'); refreshMenu(); };
 $('bFull').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch (e) { /* ignore */ } };
