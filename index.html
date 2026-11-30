@@ -189,6 +189,9 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
  #touchActions{transform:none!important;bottom:max(28px,calc(env(safe-area-inset-bottom) + 24px))!important}
 }
 
+/* Prevent double-tap zoom while keeping normal pinch zoom available */
+html,body{touch-action:manipulation}
+canvas#gl,button,.slot{touch-action:manipulation}
 </style>
 </head>
 <body>
