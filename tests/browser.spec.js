@@ -5,6 +5,7 @@ async function startWorld(page) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window.DEV && DEV.DB && DEV.DB.db));
+  await expect(page.locator('#bCont')).toBeDisabled();
   await expect(page.locator('#bNew')).toBeVisible();
   await expect(page.locator('#bNew')).toBeEnabled();
   await page.locator('#bNew').click();
