@@ -221,25 +221,85 @@ function genChunk(cx, cz) {
       ch.cabin = { x: cx * 16 + bx + 3, z: cz * 16 + bz + 3 };
     }
   }
-  // Seedbasierte Zusatzstrukturen: Wachturm, Waldlager und Steinkreis.
+  // Seedbasierte POIs: detailreiche Wachtürme, Waldlager, Steinkreise und Schatzkammern.
   const srX = Math.floor(cx / 10), srZ = Math.floor(cz / 10);
   const scX = srX * 10 + Math.floor(hash3(srX, 31, srZ, 8181) * 10);
   const scZ = srZ * 10 + Math.floor(hash3(srX, 32, srZ, 8181) * 10);
   if (cx === scX && cz === scZ && !ch.cabin) {
-    const sx = 3 + Math.floor(hash3(cx, 33, cz, 8181) * 8), sz = 3 + Math.floor(hash3(cx, 34, cz, 8181) * 8);
-    const ground = hm[sx + sz * CS], bio = bm[sx + sz * CS], kind = Math.floor(hash3(cx, 35, cz, 8181) * 3);
-    if (ground > SEA + 1 && ground < CH - 12 && bio !== 3 && bio !== 10 && bio !== 12) {
+    const sx = 4 + Math.floor(hash3(cx, 33, cz, 8181) * 6), sz = 4 + Math.floor(hash3(cx, 34, cz, 8181) * 6);
+    const ground = hm[sx + sz * CS], bio = bm[sx + sz * CS], kind = Math.floor(hash3(cx, 35, cz, 8181) * 4);
+    if (ground > SEA + 1 && ground < CH - 16 && bio !== 3 && bio !== 10 && bio !== 12) {
+      const plank = 8, log = bio === 5 ? 25 : 6, stone = 11;
       if (kind === 0) {
-        for (let y = 1; y <= 6; y++) { put(sx-2,ground+y,sz-2,6); put(sx+2,ground+y,sz-2,6); put(sx-2,ground+y,sz+2,6); put(sx+2,ground+y,sz+2,6); }
-        for (let dz=-3; dz<=3; dz++) for (let dx=-3; dx<=3; dx++) { put(sx+dx,ground+7,sz+dz,8); if(Math.abs(dx)===3||Math.abs(dz)===3) put(sx+dx,ground+8,sz+dz,15); }
-        put(sx,ground+1,sz,38);
+        // Wachturm mit steinernem Sockel, vier Stützen, umlaufendem Wehrgang und gestuftem Dach.
+        for (let dz=-3; dz<=3; dz++) for (let dx=-3; dx<=3; dx++) {
+          const edge = Math.abs(dx)===3 || Math.abs(dz)===3;
+          if (edge) put(sx+dx,ground+1,sz+dz,stone);
+          if (dx===0 || dz===0) put(sx+dx,ground+1,sz+dz,plank);
+        }
+        for (const [dx,dz] of [[-2,-2],[2,-2],[-2,2],[2,2]]) {
+          for(let y=2;y<=9;y++) put(sx+dx,ground+y,sz+dz,log);
+          for(let y=3;y<=8;y+=2) put(sx+dx+(dx<0?1:-1),ground+y,sz+dz,plank);
+        }
+        for(let dz=-3;dz<=3;dz++) for(let dx=-3;dx<=3;dx++) {
+          if(Math.abs(dx)===3||Math.abs(dz)===3) {
+            put(sx+dx,ground+7,sz+dz,plank);
+            if((dx+dz)%2===0) put(sx+dx,ground+8,sz+dz,log);
+          }
+          put(sx+dx,ground+10,sz+dz,plank);
+        }
+        // Dachüberstände in drei Stufen für eine erkennbare Silhouette.
+        for(let layer=0;layer<3;layer++) {
+          const rad=3-layer;
+          for(let dz=-rad;dz<=rad;dz++) for(let dx=-rad;dx<=rad;dx++)
+            put(sx+dx,ground+13+layer,sz+dz,layer===2?log:plank);
+        }
+        put(sx,ground+11,sz,31);
+        for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]) put(sx+dx,ground+11,sz+dz,log);
       } else if (kind === 1) {
-        for(let dz=-2;dz<=2;dz++) for(let dx=-2;dx<=2;dx++) if(Math.abs(dx)===2||Math.abs(dz)===2) put(sx+dx,ground+1,sz+dz,8);
-        put(sx-1,ground+1,sz-1,6); put(sx+1,ground+1,sz-1,6); put(sx,ground+1,sz+1,38); put(sx,ground+1,sz,11);
-        for(let i=0;i<4;i++) put(sx-2+i,ground+2,sz-2,7);
+        // Verlassenes Waldlager: niedrige Zeltreihen, Vorratskisten, Holzstapel und Feuerstelle.
+        for(let dz=-3;dz<=3;dz++) for(let dx=-3;dx<=3;dx++) {
+          if(Math.abs(dx)===3||Math.abs(dz)===3) put(sx+dx,ground+1,sz+dz,plank);
+        }
+        for(let i=-2;i<=2;i++) {
+          put(sx+i,ground+1,sz-2,log);
+          put(sx+i,ground+2,sz-2,plank);
+          put(sx+i,ground+1,sz+2,log);
+        }
+        // Zwei gestufte Zeltkörper aus Brettern und Holz.
+        for(let dz=-1;dz<=1;dz++) for(let dx=-2;dx<=2;dx++) {
+          put(sx+dx,ground+1+Math.max(0,1-Math.abs(dz)),sz+dz,plank);
+          if(Math.abs(dx)===2) put(sx+dx,ground+2,sz+dz,log);
+        }
+        put(sx-2,ground+1,sz-1,31); put(sx+2,ground+1,sz+1,31);
+        // Steinring und Holzscheite markieren die Feuerstelle (ohne gefährliche Explosionsblöcke).
+        for(let i=0;i<8;i++){const a=i*Math.PI/4;put(sx+Math.round(Math.cos(a)),ground+1,sz+Math.round(Math.sin(a)),stone);}
+        put(sx,ground+1,sz,log); put(sx,ground+2,sz,7);
+        for(let i=0;i<4;i++) put(sx-2+i,ground+1,sz+3,log);
+      } else if (kind === 2) {
+        // Alter Steinkreis mit gebrochenen Pfeilern, Stufen und Moosbewuchs.
+        for(let ring=2;ring<=4;ring++) for(let i=0;i<24;i++) {
+          const a=i*Math.PI/12, px=sx+Math.round(Math.cos(a)*ring), pz=sz+Math.round(Math.sin(a)*ring);
+          if(hash3(cx+i,ring,cz,9191)>.16) put(px,ground+1, pz,hash3(i,ring,cx,9292)>.55?stone:3);
+          if(ring===4 && i%4===0) {
+            const h=2+Math.floor(hash3(i,cx,cz,9393)*3);
+            for(let y=2;y<=h;y++) put(px,ground+y,pz,stone);
+            if(i%8===0) put(px,ground+h+1,pz,7);
+          }
+        }
+        for(let i=-2;i<=2;i++) { put(sx+i,ground+1,sz,3); if(i%2===0) put(sx+i,ground+2,sz,7); }
+        for(let i=0;i<8;i++){const a=i*Math.PI/4;const px=sx+Math.round(Math.cos(a)*2),pz=sz+Math.round(Math.sin(a)*2);put(px,ground+2,pz,7);}
       } else {
-        for(let i=0;i<12;i++){const a=i*Math.PI/6,px=sx+Math.round(Math.cos(a)*3),pz=sz+Math.round(Math.sin(a)*3);put(px,ground+1,pz,i%3===0?3:11);if(i%3===0)put(px,ground+2,pz,3);}
-        put(sx,ground+1,sz,38); put(sx,ground+2,sz,10);
+        // Kleine versunkene Schatzkammer mit steinernen Wänden und moosigen Deckenrändern.
+        const floorY=Math.max(2,ground-3);
+        for(let dz=-3;dz<=3;dz++) for(let dx=-3;dx<=3;dx++) {
+          put(sx+dx,floorY,sz+dz,stone);
+          if(Math.abs(dx)===3||Math.abs(dz)===3) for(let y=1;y<=4;y++) put(sx+dx,floorY+y,sz+dz,y===4?7:3);
+          if(Math.abs(dx)<=2&&Math.abs(dz)<=2) put(sx+dx,floorY+4,sz+dz,3);
+        }
+        for(let dx=-1;dx<=1;dx++) { put(sx+dx,floorY+1,sz-3,log); put(sx+dx,floorY+1,sz+3,log); }
+        put(sx,floorY+1,sz,31); put(sx-1,floorY+1,sz,31);
+        put(sx+2,floorY+1,sz+2,7); put(sx-2,floorY+1,sz-2,7);
       }
     }
   }
