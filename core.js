@@ -426,7 +426,39 @@ gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;at
 void main(){gl_Position=m*vec4(p,1.);vc=c;vt=t;vd=length(p-cam);vpos=mod(p,64.0);}`));
 gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;uniform sampler2D tex;uniform vec3 fog;uniform float fn,ff,light,alpha,waterPass,time;
 float hash31(vec3 p){vec3 q=fract(p*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-void main(){vec2 uv=vt;if(waterPass>0.5){float a=sin(vpos.x*1.7+time*0.85)*cos(vpos.z*1.35-time*0.62);float b=cos(vpos.x*0.83-vpos.z*1.22+time*0.48);uv+=vec2(a,b)*0.00042;}vec4 tc=texture2D(tex,uv);if(tc.a<0.5)discard;vec3 col=tc.rgb*vc*light;float macro=hash31(floor(vpos*2.0)+vec3(17.0,31.0,11.0))-0.5;float grain=hash31(floor(vpos*14.0)+vec3(3.0,7.0,19.0))-0.5;col*=1.0+macro*0.065+grain*0.045;float day=clamp((light-0.3)/0.7,0.0,1.0);vec3 warmth=mix(vec3(0.78,0.86,1.08),vec3(1.045,1.02,0.965),day);col*=warmth;if(waterPass>0.5){float glint=0.5+0.5*sin(vpos.x*2.1+vpos.z*1.7+time*1.4);col=mix(col,vec3(0.42,0.64,0.78)+col*0.32,0.2+glint*0.1);}col=pow(max(col,vec3(0.0)),vec3(0.96));float lum=dot(col,vec3(0.299,0.587,0.114));col=mix(vec3(lum),col,1.12);col=col/(vec3(1.0)+max(col-vec3(0.85),vec3(0.0))*0.16);float f=clamp((vd-fn)/(ff-fn),0.0,1.0);f=f*f*(3.0-2.0*f);gl_FragColor=vec4(mix(col,fog,f),alpha*tc.a);}`));
+float filmic(float x){return (x*(2.15*x+0.035))/(x*(2.05*x+0.58)+0.16);}
+void main(){
+ vec2 uv=vt;
+ float waveA=sin(vpos.x*1.34+vpos.z*0.72+time*0.82);
+ float waveB=cos(vpos.z*1.72-vpos.x*0.48-time*0.63);
+ if(waterPass>0.5) uv+=vec2(waveA+waveB,waveB-waveA)*0.00072;
+ vec4 tc=texture2D(tex,uv); if(tc.a<0.5)discard;
+ vec3 col=tc.rgb*vc*light;
+ float macro=hash31(floor(vpos*0.72)+vec3(17.0,31.0,11.0))-0.5;
+ float medium=hash31(floor(vpos*3.4)+vec3(7.0,19.0,29.0))-0.5;
+ float grain=hash31(floor(vpos*22.0)+vec3(3.0,7.0,19.0))-0.5;
+ col*=1.0+macro*0.085+medium*0.042+grain*0.028;
+ float day=clamp((light-0.3)/0.7,0.0,1.0);
+ vec3 coolNight=vec3(0.76,0.84,1.10), warmDay=vec3(1.055,1.025,0.965);
+ col*=mix(coolNight,warmDay,day);
+ float shadowLift=0.025*(1.0-day);
+ col+=vec3(shadowLift*0.58,shadowLift*0.72,shadowLift);
+ if(waterPass>0.5){
+   float crest=pow(max(0.0,0.5+0.5*sin(vpos.x*2.5+vpos.z*1.9+time*1.25+waveA*0.6)),7.0);
+   float shimmer=0.5+0.5*sin(vpos.x*0.72-vpos.z*1.12+time*0.48);
+   vec3 reflection=mix(vec3(0.30,0.49,0.66),vec3(0.70,0.84,0.95),day);
+   col=mix(col,reflection,0.18+shimmer*0.12);
+   col+=vec3(0.42,0.55,0.66)*crest*(0.10+0.15*day);
+ }
+ col=pow(max(col,vec3(0.0)),vec3(0.97));
+ float lum=dot(col,vec3(0.299,0.587,0.114));
+ col=mix(vec3(lum),col,1.14);
+ col=vec3(filmic(col.r),filmic(col.g),filmic(col.b));
+ col=clamp(col,0.0,1.0);
+ float f=clamp((vd-fn)/(max(0.001,ff-fn)),0.0,1.0); f=f*f*(3.0-2.0*f);
+ f=clamp(f+max(0.0,f-0.58)*0.18,0.0,1.0);
+ gl_FragColor=vec4(mix(col,fog,f),alpha*tc.a);
+}`));
 gl.linkProgram(prog);
 if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
 gl.useProgram(prog);
