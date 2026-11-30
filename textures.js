@@ -1,6 +1,7 @@
 'use strict';
-// ===== Prozedurale 32x32-Materialtexturen mit feinem Oberflächengrain =====
-const TS = 32, AT = 16, PIXEL_SCALE = TS / 16;
+// ===== Hochaufloesender 64x64-Materialatlas mit prozeduralen Mikrodetails =====
+// 4x so viele Texel pro Blockseite; die 16x16-Grundmuster bleiben als Stilbasis erhalten.
+const TS = 64, AT = 16, PIXEL_SCALE = TS / 16;
 const atlas = document.createElement('canvas');
 atlas.width = atlas.height = TS * AT;
 const actx = atlas.getContext('2d', { willReadFrequently: true });
@@ -44,6 +45,80 @@ function stoneBase(x, y) {
   const b = 124 + strata + grain + fleck;
   return [b, b * 0.995, b + 3.5];
 }
+
+function addMaterialMicrodetail() {
+  // Detail-Layer auf echter Texel-Aufloesung: Poren, Fasern, mineralische Adern,
+  // kleine Farbwolken und Materialkanten. Transparente Bereiche bleiben unangetastet.
+  const materialTiles = [
+    [1, 'grass'], [2, 'grassSide'], [3, 'dirt'], [4, 'stone'],
+    [5, 'sand'], [6, 'water'], [7, 'wood'], [8, 'woodEnd'],
+    [9, 'leaves'], [10, 'planks'], [11, 'oreCoal'], [12, 'oreIron'],
+    [13, 'cobble'], [14, 'glass'], [18, 'snow'], [19, 'ice'],
+    [20, 'redSand'], [21, 'clay'], [22, 'gravel'], [25, 'wood']
+  ];
+  const hash = (x, y, t) => {
+    let n = Math.imul(x + t * 131, 374761393) ^ Math.imul(y + t * 977, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  for (const [id, type] of materialTiles) {
+    const ox = (id % AT) * TS, oy = Math.floor(id / AT) * TS;
+    const image = actx.getImageData(ox, oy, TS, TS), d = image.data;
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const i = (y * TS + x) * 4, a = d[i + 3];
+      if (a < 12) continue;
+      const n = hash(x, y, id), broad = hash(x >> 2, y >> 2, id + 31) - 0.5;
+      let v = (n - 0.5) * 11 + broad * 7;
+      let r = 0, g = 0, b = 0;
+      if (type === 'grass' || type === 'grassSide') {
+        const blade = Math.sin(x * 0.43 + Math.sin(y * 0.16) * 2.2);
+        v += blade * 2.8;
+        if (n > 0.985) { r += 16; g += 22; b -= 5; }
+        else if (n < 0.018) { r -= 14; g -= 19; b -= 8; }
+        if (type === 'grassSide' && y < 15 && hash(x >> 1, y, id + 7) > 0.88) g += 7;
+      } else if (type === 'dirt' || type === 'clay' || type === 'redSand') {
+        const pore = hash(x >> 1, y >> 1, id + 5);
+        v += pore > 0.93 ? -12 : pore < 0.07 ? 8 : 0;
+        if (n > 0.986) { r += 18; g += 9; b -= 3; }
+      } else if (type === 'stone' || type === 'gravel' || type === 'oreCoal' || type === 'oreIron') {
+        const vein = Math.sin(x * 0.21 + Math.sin(y * 0.13) * 1.8);
+        v += vein * 3.2;
+        if (n > 0.976) { r += 18; g += 17; b += 15; }
+        if (n < 0.022) { r -= 24; g -= 23; b -= 21; }
+        if (type === 'oreIron' && n > 0.88) { r += 11; g += 4; b -= 5; }
+      } else if (type === 'sand') {
+        const ripple = Math.sin(y * 0.42 + Math.sin(x * 0.12) * 2.5);
+        v += ripple * 4;
+        if (n > 0.985) { r += 13; g += 11; b += 5; }
+      } else if (type === 'water' || type === 'ice') {
+        v += Math.sin(x * 0.18 + y * 0.12) * 2;
+        if (n > 0.994) { r += 18; g += 22; b += 25; }
+      } else if (type === 'wood' || type === 'woodEnd' || type === 'planks') {
+        const grain = Math.sin(x * 0.62 + Math.sin(y * 0.08) * 2.6);
+        v += grain * 5;
+        if (n > 0.989) { r -= 18; g -= 13; b -= 8; }
+        if (type === 'woodEnd') v += Math.sin(Math.hypot(x - 32, y - 32) * 0.72) * 3;
+      } else if (type === 'leaves') {
+        const cluster = Math.sin(x * 0.21) * Math.cos(y * 0.18);
+        v += cluster * 4;
+        if (n > 0.94) { r += 9; g += 18; b -= 4; }
+      } else if (type === 'cobble') {
+        const edge = Math.min(x % 16, 15 - (x % 16), y % 16, 15 - (y % 16));
+        v += edge < 2 ? -7 : 2;
+        if (n > 0.982) { r += 20; g += 20; b += 21; }
+      } else if (type === 'glass') {
+        if ((x + y * 2) % 29 === 0) { r += 8; g += 12; b += 16; }
+      } else if (type === 'snow') {
+        if (n > 0.98) { r -= 12; g -= 8; b -= 2; }
+      }
+      d[i] = cl(d[i] + v + r);
+      d[i + 1] = cl(d[i + 1] + v + g);
+      d[i + 2] = cl(d[i + 2] + v * 0.88 + b);
+    }
+    actx.putImageData(image, ox, oy);
+  }
+}
+
 function genTextures() {
   tile(T.white, () => [255, 255, 255]);
   tile(T.grassTop, (x, y) => {
@@ -186,6 +261,7 @@ function genTextures() {
   circ2(82, 7, 6, 4.2, [238, 204, 176], 8); for (let i = 0; i < 5; i++) px(82, 10 + i, 9 + i, [235, 235, 225]); px(82, 14, 13, [245, 245, 240]); px(82, 15, 14, [245, 245, 240]);
   circ2(83, 7, 6, 4.2, [200, 130, 50], 10); for (let i = 0; i < 5; i++) px(83, 10 + i, 9 + i, [235, 235, 225]); px(83, 14, 13, [245, 245, 240]); px(83, 15, 14, [245, 245, 240]);
   void ol;
+  addMaterialMicrodetail();
   atlasReady();
 }
 function atlasReady() { }
