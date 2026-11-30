@@ -68,7 +68,11 @@ function addMaterialMicrodetail() {
       const i = (y * TS + x) * 4, a = d[i + 3];
       if (a < 12) continue;
       const n = hash(x, y, id), broad = hash(x >> 2, y >> 2, id + 31) - 0.5;
-      let v = (n - 0.5) * 11 + broad * 7;
+      // Große, zusammenhängende Farbcluster statt gleichförmigem Pixelrauschen.
+      const region = hash(x >> 4, y >> 4, id + 83);
+      let patchTone = [0.84, 0.92, 1.0, 1.08, 1.16][Math.min(4, Math.floor(region * 5))];
+      if (type === 'water' || type === 'ice' || type === 'glass') patchTone = 1 + (patchTone - 1) * 0.48;
+      let v = (n - 0.5) * 8 + broad * 6;
       let r = 0, g = 0, b = 0;
       if (type === 'grass' || type === 'grassSide') {
         const blade = Math.sin(x * 0.1075 + Math.sin(y * 0.04) * 2.2);
@@ -111,9 +115,9 @@ function addMaterialMicrodetail() {
       } else if (type === 'snow') {
         if (n > 0.98) { r -= 12; g -= 8; b -= 2; }
       }
-      d[i] = cl(d[i] + v + r);
-      d[i + 1] = cl(d[i + 1] + v + g);
-      d[i + 2] = cl(d[i + 2] + v * 0.88 + b);
+      d[i] = cl(d[i] * patchTone + v + r);
+      d[i + 1] = cl(d[i + 1] * patchTone + v + g);
+      d[i + 2] = cl(d[i + 2] * patchTone + v * 0.88 + b);
     }
     actx.putImageData(image, ox, oy);
   }
