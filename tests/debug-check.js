@@ -35,7 +35,7 @@ const checks = [
   [
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v19 bereit')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=18')],
-    ['service worker cache is v19', () => files.sw.includes('voxel-v19')],
+    ['service worker cache is v19', () => files.sw.includes('voxel-v22')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
@@ -84,6 +84,10 @@ const checks = [
     ['atlas uses 256 px per tile', () => files.textures.includes('const TS = 256, AT = 16')],
     ['atlas canvas is 4096 square', () => files.textures.includes('atlas.width = atlas.height = TS * AT') && files.textures.includes('const TS = 256')],
     ['high-resolution material microdetail is applied', () => files.textures.includes('function addMaterialMicrodetail()') && files.textures.includes('addMaterialMicrodetail();') && ['grass','stone','wood','leaves','cobble'].every(x => files.textures.includes("'" + x + "'"))],
+    ['texture regions use distinct clustered tones', () => files.textures.includes('const region = hash(x >> 4, y >> 4, id + 83)') && files.textures.includes('patchTone')],
+    ['models use a stepped per-part palette', () => files.game.includes('partTones = [0.82, 0.91, 1.0, 1.09, 1.18]') && files.game.includes('lastToneByColor')],
+    ['adjacent equal materials avoid repeated tone', () => files.game.includes('if (previous === toneIndex) toneIndex = (toneIndex + 2 + (index % 2))')],
+    ['animal models have extra pixel details', () => files.game.includes('Unregelmäßige dunkle Fellflecken') && files.game.includes('Zwei klar erkennbare Nasenlöcher') && files.game.includes('Augen, Flügelkante')],
     ['filmic shader exists', () => files.core.includes('float filmic(float x)')],
     ['water shader uses reflections', () => files.core.includes('vec3 reflection') && files.core.includes('waterPass')],
     ['shader uniforms match renderer', () => ['waterPass','time'].every(x => files.core.includes("'" + x + "'"))]
