@@ -30,12 +30,13 @@ const checks = [
     ['world import control exists', () => files.html.includes('id="bImportWorld"') && files.html.includes('id="worldImportFile"')],
     ['room code input permits eight characters', () => /id="mpRoom" maxlength="8"/.test(files.html)],
     ['multiplayer status is visible', () => files.html.includes('id="mpStatus"')],
+    ['active room code banner is visible and copyable', () => ['mpCodeDisplay','mpCodeValue','mpCopyCode'].every(x => files.html.includes('id="' + x + '"'))],
     ['script IDs loaded once', () => ['textures.js','core.js','game.js','multiplayer.js'].every(x => files.html.includes(x))]
   ],
   [
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v19 bereit')],
-    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=18')],
-    ['service worker cache is v19', () => files.sw.includes('voxel-v22')],
+    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=20')],
+    ['service worker cache is v19', () => files.sw.includes('voxel-v23')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
@@ -49,12 +50,15 @@ const checks = [
     ['host ID collision retries', () => files.multi.includes("error.type === 'unavailable-id'")]
   ],
   [
-    ['same-tab host guard exists', () => files.multi.includes('Das ist dein eigener Raum')],
-    ['same-tab guard runs before disconnect', () => files.multi.indexOf('Das ist dein eigener Raum') < files.multi.indexOf('disconnect();\n    role = \'guest\'')],
+    ['own-room join opens a separate tab', () => files.multi.includes("window.open(target.toString(), '_blank')") && files.multi.includes("searchParams.set('join', code)")],
+    ['own-room join preserves the host peer', () => files.multi.includes('Dein Raum bleibt hier offen') && files.multi.includes("window.open(target.toString(), '_blank')")],
+    ['auto-join URL initializes a guest', () => files.multi.includes("get('join')") && files.multi.includes('Trete Raum ' + " + code + ' bei …")],
+    ['guest tab uses a distinct session client ID', () => files.multi.includes('voxelcraft-autojoin-tab') && files.multi.includes("sessionStorage.removeItem('voxelcraft-client-id')")],
+    ['room code appears and supports clipboard copy', () => files.html.includes('id="mpCodeValue"') && files.multi.includes('navigator.clipboard.writeText(room)')],
     ['network retry limit exists', () => files.multi.includes('MAX_NET_RETRIES = 3')],
     ['network error classification exists', () => files.multi.includes('isNetworkError')],
     ['connection timeout is bounded', () => files.multi.includes('CONNECT_TIMEOUT = 30000')],
-    ['same-tab regression test exists', () => files.multiplayerTests.includes('does not destroy host peer')]
+    ['same-tab regression test exists', () => files.multiplayerTests.includes('without destroying the host')]
   ],
   [
     ['stable client ID is persisted', () => files.multi.includes('voxelcraft-client-id')],
