@@ -1,6 +1,6 @@
 'use strict';
 // ===== Prozedurale Pixel-Texturen (16x16) in einem Atlas =====
-const TS = 16, AT = 16;
+const TS = 32, AT = 16, PIXEL_SCALE = TS / 16;
 const atlas = document.createElement('canvas');
 atlas.width = atlas.height = TS * AT;
 const actx = atlas.getContext('2d', { willReadFrequently: true });
@@ -8,13 +8,28 @@ let _s = 987654321;
 const R = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
 const cl = (v) => Math.max(0, Math.min(255, v | 0));
 function px(t, x, y, c, a) {
-  if (x < 0 || y < 0 || x >= TS || y >= TS) return;
+  if (x < 0 || y < 0 || x >= 16 || y >= 16) return;
   const ox = (t % AT) * TS, oy = Math.floor(t / AT) * TS;
-  actx.clearRect(ox + x, oy + y, 1, 1);
+  const dx = ox + x * PIXEL_SCALE, dy = oy + y * PIXEL_SCALE;
+  actx.clearRect(dx, dy, PIXEL_SCALE, PIXEL_SCALE);
   actx.fillStyle = 'rgba(' + cl(c[0]) + ',' + cl(c[1]) + ',' + cl(c[2]) + ',' + (a === undefined ? 1 : a / 255) + ')';
-  actx.fillRect(ox + x, oy + y, 1, 1);
+  actx.fillRect(dx, dy, PIXEL_SCALE, PIXEL_SCALE);
 }
-function tile(t, fn) { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x, y); if (c) px(t, x, y, c, c[3]); } }
+function tile(t, fn) {
+  const ox = (t % AT) * TS, oy = Math.floor(t / AT) * TS;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const c = fn(x, y); if (!c) continue;
+    const alpha = c[3] === undefined ? 255 : c[3];
+    const dx = ox + x * PIXEL_SCALE, dy = oy + y * PIXEL_SCALE;
+    actx.clearRect(dx, dy, PIXEL_SCALE, PIXEL_SCALE);
+    if (alpha <= 0) continue;
+    for (let sy = 0; sy < PIXEL_SCALE; sy++) for (let sx = 0; sx < PIXEL_SCALE; sx++) {
+      const grain = (R() - 0.5) * 8;
+      actx.fillStyle = 'rgba(' + cl(c[0] + grain) + ',' + cl(c[1] + grain) + ',' + cl(c[2] + grain * 0.85) + ',' + (alpha / 255) + ')';
+      actx.fillRect(dx + sx, dy + sy, 1, 1);
+    }
+  }
+}
 const jit = (b, v) => { const n = (R() - 0.5) * 2 * v; return [b[0] + n, b[1] + n, b[2] + n * 0.9]; };
 const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -147,9 +162,9 @@ function iconURL(id) {
   else if (id >= 26 && id <= 28) { g.drawImage(atlas, ...src(tileFor(id, 2)), 0, 0, 32, 32); }
   else {
     const face = (t, m, dark) => { g.save(); g.setTransform(...m); g.drawImage(atlas, ...src(t), 0, 0, TS, TS); if (dark) { g.fillStyle = 'rgba(0,0,0,' + dark + ')'; g.fillRect(0, 0, TS, TS); } g.restore(); };
-    face(tileFor(id, 2), [1, 0.5, -1, 0.5, 16, 0]);
-    face(tileFor(id, 4), [1, 0.5, 0, 1, 0, 8], 0.22);
-    face(tileFor(id, 0), [1, -0.5, 0, 1, 16, 16], 0.4);
+    face(tileFor(id, 2), [0.5, 0.25, -0.5, 0.25, 16, 0]);
+    face(tileFor(id, 4), [0.5, 0.25, 0, 0.5, 0, 8], 0.22);
+    face(tileFor(id, 0), [0.5, -0.25, 0, 0.5, 16, 16], 0.4);
   }
   const u = c.toDataURL(); iconCache.set(id, u); return u;
 }
