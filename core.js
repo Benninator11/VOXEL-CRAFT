@@ -231,15 +231,15 @@ function genChunk(cx, cz) {
     if (ground > SEA + 1 && ground < CH - 12 && bio !== 3 && bio !== 10 && bio !== 12) {
       if (kind === 0) {
         for (let y = 1; y <= 6; y++) { put(sx-2,ground+y,sz-2,6); put(sx+2,ground+y,sz-2,6); put(sx-2,ground+y,sz+2,6); put(sx+2,ground+y,sz+2,6); }
-        for (let dz=-3; dz<=3; dz++) for (let dx=-3; dx<=3; dx++) { put(sx+dx,ground+7,sz+dz,15); if(Math.abs(dx)===3||Math.abs(dz)===3) put(sx+dx,ground+8,sz+dz,15); }
+        for (let dz=-3; dz<=3; dz++) for (let dx=-3; dx<=3; dx++) { put(sx+dx,ground+7,sz+dz,8); if(Math.abs(dx)===3||Math.abs(dz)===3) put(sx+dx,ground+8,sz+dz,15); }
         put(sx,ground+1,sz,38);
       } else if (kind === 1) {
         for(let dz=-2;dz<=2;dz++) for(let dx=-2;dx<=2;dx++) if(Math.abs(dx)===2||Math.abs(dz)===2) put(sx+dx,ground+1,sz+dz,13);
-        put(sx-1,ground+1,sz-1,6); put(sx+1,ground+1,sz-1,6); put(sx,ground+1,sz+1,38); put(sx,ground+1,sz,20);
+        put(sx-1,ground+1,sz-1,6); put(sx+1,ground+1,sz-1,6); put(sx,ground+1,sz+1,38); put(sx,ground+1,sz,11);
         for(let i=0;i<4;i++) put(sx-2+i,ground+2,sz-2,7);
       } else {
         for(let i=0;i<12;i++){const a=i*Math.PI/6,px=sx+Math.round(Math.cos(a)*3),pz=sz+Math.round(Math.sin(a)*3);put(px,ground+1,pz,i%3===0?3:11);if(i%3===0)put(px,ground+2,pz,3);}
-        put(sx,ground+1,sz,38); put(sx,ground+2,sz,17);
+        put(sx,ground+1,sz,38); put(sx,ground+2,sz,10);
       }
     }
   }
