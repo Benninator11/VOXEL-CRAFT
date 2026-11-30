@@ -191,7 +191,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 
 /* World import/export controls */
 .world-files{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:min(410px,90vw);margin-top:8px}
-.world-files button{min-width:0;font-size:13px;padding:9px 5px}
+.world-files button{min-width:0;font-size:13px;padding:9px 5px}.world-files.multiplayer-files{grid-template-columns:1fr;margin-top:5px}.world-files.multiplayer-files button{border-color:#85bb70;background:linear-gradient(180deg,#526f4b,#273c27);color:#e8ffcf}
 @media(max-width:520px){.world-files{grid-template-columns:1fr}}
 /* Prevent double-tap zoom while keeping normal pinch zoom available */
 html,body{touch-action:manipulation}
@@ -233,7 +233,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
  <div class="menubox">
   <button id="bCont">Spielstand fortsetzen</button>
   <input type="text" id="seed" placeholder="Welt-Seed (leer = zufällig)"/>
-  <button id="bNew">Neue Welt</button><div class="world-files"><button id="bExportWorld">Welt als .json herunterladen</button><button id="bImportWorld">Welt aus .json laden</button><input id="worldImportFile" type="file" accept=".json,application/json" hidden></div><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><input type="text" id="mpRoom" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8-stelliger Raum-Code"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">Noch nicht verbunden</div><div id="mpPlayers"></div></div>
+  <button id="bNew">Neue Welt</button><div class="world-files"><button id="bExportWorld">Welt als .json herunterladen</button><button id="bImportWorld">Welt aus .json laden</button><input id="worldImportFile" type="file" accept=".json,application/json" hidden></div><div class="world-files multiplayer-files"><button id="bExportMultiplayer">Mehrspieler-Welt mit Spielerständen herunterladen</button></div><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><input type="text" id="mpRoom" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Raum-Code (6–8 Zeichen)"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">PeerJS-Client v18 · Raumcodes 6–8 Zeichen</div><div id="mpPlayers"></div></div>
  </div>
  <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bewegen · <kbd>2×W</kbd> sprinten · <kbd>Shift</kbd> schleichen · <kbd>Space</kbd> springen<br>Linksklick abbauen/angreifen · Rechtsklick platzieren/essen · <kbd>F</kbd> benutzen<br><kbd>E</kbd> Inventar &amp; Handwerk · <kbd>M</kbd> Karte · <kbd>1-9</kbd> Hotbar · <kbd>F3</kbd> Debug</div>
  <div class="ver">VoxelCraft 0.4 – Wildnis-Update</div>
@@ -261,6 +261,6 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="core.js"></script>
 <script src="game.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
-<script src="multiplayer.js"></script>
+<script src="multiplayer.js?v=18"></script>
 </body>
 </html>
