@@ -1246,7 +1246,7 @@ document.body.classList.toggle('cb', settings.cb);
 $('bResp').onclick = () => respawn(false); $('bTp').onclick = () => respawn(true);
 async function refreshMenu() { let has = false; try { has = !!(await DB.get('meta')); } catch (e) { has = false; } $('bCont').disabled = !has; }
 function resetState() {
-  Object.assign(P, { hp: 20, hunger: 20, thirst: 20, stam: 100, o2: 10, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, spawn: null, deathPos: null, atk: 0, inv: 0, rcd: 0 });
+  Object.assign(P, { hp: 20, hunger: 20, thirst: 20, stam: 100, stamCd: 0, o2: 10, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, spawn: null, deathPos: null, atk: 0, inv: 0, rcd: 0 });
   Object.assign(G, { t: 0.08, xp: 0, sp: 0, kills: 0, acts: 0, sk: { dmg: 0, stam: 0, craft: 0, luck: 0 }, bossSpawned: false });
   mobs = []; arrows = []; ents = []; parts = []; fuses = []; inv.fill(null); craftGrid.fill(null); chestData.clear(); activeChestKey = null; hot = 0; mapMem.clear(); found.clear(); W.rain = false; W.timer = 150;
 }
