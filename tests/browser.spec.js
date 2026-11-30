@@ -22,13 +22,26 @@ test('Desktop: world starts, WebGL renders and pause/resume works', async ({ pag
   const graphics = await page.evaluate(() => {
     const canvas = document.getElementById('gl');
     const gl = canvas.getContext('webgl');
-    return { webgl: !!gl, version: gl && gl.getParameter(gl.VERSION), atlas: typeof atlas !== 'undefined' ? [atlas.width, atlas.height] : null, tileSize: typeof TS !== 'undefined' ? TS : null, shaderLinked: !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS)), error: gl && gl.getError() };
+    const touch = (navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const expectedTileSize = touch ? 128 : 256;
+    const pixels = new Uint8Array(4 * 16 * 16);
+    if (gl) gl.readPixels(Math.max(0, Math.floor(canvas.width / 2) - 8), Math.max(0, Math.floor(canvas.height / 2) - 8), 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    const nonBlackPixels = Array.from({ length: 16 * 16 }, (_, i) => pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2]).filter(v => v > 18).length;
+    return {
+      webgl: !!gl, version: gl && gl.getParameter(gl.VERSION),
+      atlas: typeof atlas !== 'undefined' ? [atlas.width, atlas.height] : null,
+      tileSize: typeof TS !== 'undefined' ? TS : null,
+      expectedTileSize,
+      shaderLinked: !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS)),
+      error: gl && gl.getError(), nonBlackPixels
+    };
   });
   expect(graphics.webgl).toBe(true);
-  expect(graphics.atlas).toEqual([512, 512]);
-  expect(graphics.tileSize).toBe(32);
+  expect(graphics.atlas).toEqual([graphics.expectedTileSize * 16, graphics.expectedTileSize * 16]);
+  expect(graphics.tileSize).toBe(graphics.expectedTileSize);
   expect(graphics.shaderLinked).toBe(true);
   expect(graphics.error).toBe(0);
+  expect(graphics.nonBlackPixels).toBeGreaterThan(12);
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
   await page.locator('#bRes').click();
