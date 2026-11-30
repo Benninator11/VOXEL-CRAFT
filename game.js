@@ -33,6 +33,12 @@ const ITEMS = {
   120: { n: 'Holzschaufel', c: [0.72, 0.56, 0.3], tool: 'shovel', pow: 2, dur: 60, r: 1 },
   121: { n: 'Eisenaxt', c: [0.8, 0.8, 0.88], tool: 'axe', pow: 7, dur: 200, r: 2 },
   122: { n: 'Eisenschaufel', c: [0.8, 0.8, 0.88], tool: 'shovel', pow: 4, dur: 200, r: 2 },
+  123: { n: 'Leder', c: [0.48, 0.28, 0.14] },
+  124: { n: 'Feder', c: [0.92, 0.9, 0.78] },
+  125: { n: 'Schleimkugel', c: [0.35, 0.82, 0.42] },
+  126: { n: 'Waldbeeren', c: [0.72, 0.12, 0.24], food: 3 },
+  127: { n: 'Kristallsplitter', c: [0.35, 0.85, 0.95] },
+  128: { n: 'Kristallschwert', c: [0.35, 0.85, 0.95], tool: 'sword', pow: 11, dur: 320, r: 3 },
 };
 const info = (id) => (id < 100 ? BLOCKS[id] : ITEMS[id]);
 const inv = new Array(36).fill(null);
@@ -81,6 +87,7 @@ const RECIPES = [
   { n: 'Eisenschwert', cat: 'Werkzeug', out: [108, 1], in: [[106, 2], [117, 1]], pattern: [[106], [106], [117]], st: BENCH },
   { n: 'TNT', cat: 'Mechanik', out: [13, 1], in: [[100, 3], [4, 2]], st: BENCH },
   { n: 'Bett', cat: 'Bauen', out: [16, 1], in: [[8, 6]], st: BENCH },
+  { n: 'Kristallschwert', cat: 'Werkzeug', out: [128, 1], in: [[127, 2], [117, 1]], pattern: [[127], [127], [117]], st: BENCH },
   { n: 'Zaubertisch', cat: 'Bauen', out: [17, 1], in: [[11, 4], [100, 2]], st: BENCH },
 ];
 
@@ -296,9 +303,13 @@ const MOBS = {
   cow: { n: 'Kuh', w: 0.9, h: 1.3, hp: 12, spd: 1.2, col: [0.42, 0.28, 0.18], xp: 1, kind: 'passive' },
   sheep: { n: 'Schaf', w: 0.9, h: 1.2, hp: 10, spd: 1.3, col: [0.95, 0.95, 0.93], xp: 1, kind: 'passive' },
   chicken: { n: 'Huhn', w: 0.4, h: 0.8, hp: 4, spd: 1.6, col: [0.97, 0.97, 0.97], xp: 1, kind: 'passive' },
+  fox: { n: 'Fuchs', w: 0.7, h: 0.85, hp: 9, spd: 2.4, col: [0.88, 0.38, 0.12], xp: 2, kind: 'passive' },
+  bear: { n: 'Wald-Bär', w: 1.05, h: 1.45, hp: 34, spd: 2.1, col: [0.32, 0.19, 0.1], dmg: 5, xp: 12, kind: 'melee', hostile: true },
+  slime: { n: 'Schleim', w: 0.9, h: 0.9, hp: 18, spd: 1.7, col: [0.28, 0.78, 0.42], dmg: 2, xp: 7, kind: 'melee', hostile: true },
+  bat: { n: 'Fledermaus', w: 0.55, h: 0.45, hp: 5, spd: 2.8, col: [0.22, 0.18, 0.28], xp: 2, kind: 'passive' },
 };
-const HOSTILE_POOL = ['zombie', 'zombie', 'zombie', 'skeleton', 'skeleton', 'spider', 'spider', 'creeper', 'creeper'];
-const PASSIVE_BY_BIOME = { 0: ['cow', 'sheep', 'pig', 'chicken'], 1: ['pig', 'cow', 'chicken'], 3: ['sheep'], 4: ['sheep'], 5: ['sheep', 'pig'], 6: ['chicken', 'pig'], 7: ['cow', 'sheep'], 9: ['pig', 'cow'] };
+const HOSTILE_POOL = ['zombie', 'zombie', 'zombie', 'skeleton', 'skeleton', 'spider', 'spider', 'creeper', 'creeper', 'slime'];
+const PASSIVE_BY_BIOME = { 0: ['cow', 'sheep', 'pig', 'chicken'], 1: ['pig', 'cow', 'chicken', 'fox'], 3: ['sheep'], 4: ['sheep', 'fox'], 5: ['sheep', 'pig', 'fox'], 6: ['chicken', 'pig'], 7: ['cow', 'sheep'], 9: ['pig', 'cow', 'fox'] };
 let arrows = [];
 const wrapA = (a) => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
 function spawnMob(type, x, y, z) { mobs.push({ type, x, y, z, vx: 0, vy: 0, vz: 0, hp: MOBS[type].hp, cd: 0, wt: 0, dx: 0, dz: 0, og: false, hurt: 0, flee: 0, fleeX: 0, fleeZ: 0, hitH: false, yaw: rnd() * 6.28, walk: 0, fuse: 0, shoot: 1 + rnd() * 2, side: rnd() < 0.5 ? 1 : -1, angry: false }); }
@@ -316,6 +327,11 @@ function killMob(m) {
   if (m.type === 'pig' || m.type === 'sheep') drop(101, 1 + Math.floor(rnd() * 2));
   if (m.type === 'cow') drop(109, 1 + Math.floor(rnd() * 2));
   if (m.type === 'chicken') drop(111, 1);
+  if (m.type === 'cow' || m.type === 'bear') drop(123, 1 + Math.floor(rnd() * 2));
+  if (m.type === 'chicken' && rnd() < 0.75) drop(124, 1);
+  if (m.type === 'slime') drop(125, 1 + Math.floor(rnd() * 2));
+  if (m.type === 'fox' && rnd() < 0.65) drop(126, 1 + Math.floor(rnd() * 2));
+  if (m.type === 'bat' && rnd() < 0.18) drop(127, 1);
   if (m.type === 'creeper' || (m.type === 'skeleton' && rnd() < 0.5)) drop(100, 1 + Math.floor(rnd() * 2));
   if (m.type === 'zombie' && rnd() < 0.15) drop(102, 1);
   if (m.type === 'boss') { drop(106, 5); G.bossSpawned = false; note('Nachtkoloss besiegt! +60 XP', 4000); }
@@ -332,7 +348,7 @@ function spawner(dt) {
     if (top !== 5 && top !== 19 && y < CH - 2) {
       if (isNight()) {
         if (hostile < 8 && biome !== 10) {
-          const t = HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)]; spawnMob(t, x, y + 0.1, z);
+          const t = (biome === 1 || biome === 5 || biome === 6) && rnd() < 0.12 ? 'bear' : HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)]; spawnMob(t, x, y + 0.1, z);
           if (!G.bossSpawned && G.kills >= 5 && rnd() < 0.2) { spawnMob('boss', x, y + 0.1, z); G.bossSpawned = true; note('Ein Nachtkoloss erscheint!', 4000); }
         }
       } else if (passive < 9 && PASSIVE_BY_BIOME[biome] && (top === 1 || top === 30 || top === 18)) {
@@ -340,9 +356,9 @@ function spawner(dt) {
       }
     }
   }
-  if (rnd() < 0.25 && hostile < 5) {
+  if (rnd() < 0.32 && hostile < 6) {
     const cx = Math.floor(P.x + (rnd() - 0.5) * 24), cz = Math.floor(P.z + (rnd() - 0.5) * 24), tp = surfaceY(cx, cz);
-    for (let yy = 6; yy < tp - 4; yy++) if (getB(cx, yy, cz) === 0 && getB(cx, yy + 1, cz) === 0 && isSolid(getB(cx, yy - 1, cz)) && Math.hypot(cx - P.x, yy - P.y, cz - P.z) > 12) { spawnMob(HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)], cx + 0.5, yy, cz + 0.5); break; }
+    for (let yy = 6; yy < tp - 4; yy++) if (getB(cx, yy, cz) === 0 && getB(cx, yy + 1, cz) === 0 && isSolid(getB(cx, yy - 1, cz)) && Math.hypot(cx - P.x, yy - P.y, cz - P.z) > 12) { spawnMob(rnd() < 0.38 ? 'bat' : rnd() < 0.35 ? 'slime' : HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)], cx + 0.5, yy, cz + 0.5); break; }
   }
 }
 function shootArrow(m) {
@@ -689,6 +705,27 @@ function drawMob(dyn, m) {
     L(-0.15, 0.25, -0.2, 0.15, 0.6, 0.2, [0.97, 0.97, 0.97]); L(-0.08, 0.55, 0.12, 0.08, 0.82, 0.27, [0.97, 0.97, 0.97]); L(-0.04, 0.62, 0.27, 0.04, 0.68, 0.35, [0.95, 0.6, 0.1]); L(-0.02, 0.8, 0.14, 0.02, 0.9, 0.24, [0.85, 0.1, 0.1]);
     L(-0.12, 0.4, -0.3, 0.12, 0.55, -0.18, [0.9, 0.9, 0.9]);
     L(-0.1, 0, -0.03 + sw * 0.1, -0.06, 0.25, 0.01 + sw * 0.1, [0.95, 0.7, 0.1]); L(0.06, 0, -0.03 - sw * 0.1, 0.1, 0.25, 0.01 - sw * 0.1, [0.95, 0.7, 0.1]);
+  } else if (t === 'fox' || t === 'bear') {
+    const c=d.col,k=t==='bear'?1.25:0.78;
+    L(-0.38*k,0.25*k,-0.42*k,0.38*k,0.78*k,0.38*k,c);
+    L(-0.25*k,0.48*k,0.28*k,0.25*k,0.9*k,0.72*k,[c[0]*1.12,c[1]*1.9,c[2]*1.6]);
+    L(-0.18*k,0.58*k,0.68*k,-0.1*k,0.66*k,0.72*k,[0.04,0.03,0.02]);
+    L(0.1*k,0.58*k,0.68*k,0.18*k,0.66*k,0.72*k,[0.04,0.03,0.02]);
+    for(const [lx,lz,ph] of [[-0.24,-0.3,1],[0.24,-0.3,-1],[-0.24,0.28,-1],[0.24,0.28,1]]) L(lx*k-0.07,0,lz*k-0.07+sw*0.12*ph,lx*k+0.07,0.28*k,lz*k+0.07+sw*0.12*ph,c);
+    if(t==='fox'){L(-0.16,0.72,0.36,-0.08,1.02,0.48,[0.88,0.38,0.12]);L(0.08,0.72,0.36,0.16,1.02,0.48,[0.88,0.38,0.12]);}
+  } else if (t === 'slime') {
+    const bob=Math.sin(m.walk*1.8)*0.06,c=d.col;
+    L(-0.42,0.05+bob,-0.42,0.42,0.82+bob,0.42,c);
+    L(-0.24,0.48+bob,0.425,-0.08,0.64+bob,0.44,[0.04,0.12,0.06]);
+    L(0.08,0.48+bob,0.425,0.24,0.64+bob,0.44,[0.04,0.12,0.06]);
+    L(-0.1,0.22+bob,0.43,0.1,0.3+bob,0.45,[0.08,0.2,0.1]);
+  } else if (t === 'bat') {
+    const flap=Math.sin(m.walk*5)*0.22,c=d.col;
+    L(-0.12,0.12,-0.12,0.12,0.48,0.12,c);
+    L(-0.52-flap,0.18,-0.04,-0.12,0.32,0.04,[0.3,0.25,0.38]);
+    L(0.12,0.18,-0.04,0.52+flap,0.32,0.04,[0.3,0.25,0.38]);
+    L(-0.08,0.34,0.1,-0.02,0.42,0.16,[0.9,0.1,0.15]);
+    L(0.02,0.34,0.1,0.08,0.42,0.16,[0.9,0.1,0.15]);
   }
 }
 const blockTint = (id) => (BLOCKS[id] ? BLOCKS[id].c : [1, 1, 1]);
