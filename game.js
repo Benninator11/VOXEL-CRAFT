@@ -845,7 +845,32 @@ function pushQuad(a, d, size, c) {
 function drawMob(dyn, m) {
   const d = MOBS[m.type], hurt = m.hurt > 0, flash = m.fuse > 0 && Math.floor(m.fuse * 8) % 2 === 0;
   const C = (c) => (flash ? [1.7, 1.7, 1.7] : hurt ? [1, 0.45, 0.45] : c), T0 = T.mob, y = m.yaw, sw = Math.sin(m.walk) * 0.45;
-  const L = (x0, y0, z0, x1, y1, z1, c, sc) => { const k = sc || 1; pushBoxR(dyn, m.x, m.y, m.z, y, x0 * k, y0 * k, z0 * k, x1 * k, y1 * k, z1 * k, C(c), T0); };
+  // Jedes Körperteil erhält einen stabilen, abgestuften Farbton. Gleiche
+  // Materialien werden dadurch nicht als ein einziger Farbblock lesbar.
+  const partTones = [0.82, 0.91, 1.0, 1.09, 1.18];
+  const lastToneByColor = new Map();
+  let partNo = 0;
+  const shadePart = (base) => {
+    const index = partNo++;
+    if (flash || hurt) return C(base);
+    const key = base.map(v => Math.round(v * 100)).join(',');
+    const seed = Math.abs(Math.sin((index + 1) * 127.1 + (m.id || m.seed || 0) * 0.013 + String(m.type).length * 19.19) * 43758.5453);
+    let toneIndex = Math.min(4, Math.floor((seed - Math.floor(seed)) * 5));
+    const previous = lastToneByColor.get(key);
+    if (previous === toneIndex) toneIndex = (toneIndex + 2 + (index % 2)) % partTones.length;
+    lastToneByColor.set(key, toneIndex);
+    const tone = partTones[toneIndex];
+    // Kleine RGB-Quantisierung verstärkt den klaren Pixel-Art-Look.
+    return base.map((v, channel) => {
+      const hueLift = channel === 1 && base[1] > base[0] * 1.15 ? 0.008 : 0;
+      const value = Math.max(0, Math.min(1.18, v * tone + hueLift));
+      return Math.round(value * 48) / 48;
+    });
+  };
+  const L = (x0, y0, z0, x1, y1, z1, c, sc) => {
+    const k = sc || 1, partColor = shadePart(c);
+    pushBoxR(dyn, m.x, m.y, m.z, y, x0 * k, y0 * k, z0 * k, x1 * k, y1 * k, z1 * k, partColor, T0);
+  };
   const t = m.type;
   if (t === 'zombie' || t === 'boss') {
     const k = d.h / 1.8, sk = [0.2, 0.45, 0.62], pants = [0.22, 0.22, 0.5], skin = d.col;
@@ -873,6 +898,9 @@ function drawMob(dyn, m) {
   } else if (t === 'pig') {
     const c = d.col;
     L(-0.45, 0.25, -0.4, 0.45, 0.8, 0.4, c); L(-0.25, 0.4, 0.4, 0.25, 0.85, 0.8, [c[0] * 0.97, c[1] * 0.88, c[2] * 0.88]); L(-0.12, 0.45, 0.8, 0.12, 0.62, 0.86, [1, 0.6, 0.65]);
+    // Zwei klar erkennbare Nasenlöcher und ein abgesetzter Nasenrücken.
+    L(-0.18, 0.65, 0.862, -0.115, 0.715, 0.87, [0.24, 0.075, 0.085]);
+    L(0.115, 0.65, 0.862, 0.18, 0.715, 0.87, [0.24, 0.075, 0.085]);
     L(-0.18, 0.65, 0.78, -0.1, 0.72, 0.81, [0.1, 0.1, 0.1]); L(0.1, 0.65, 0.78, 0.18, 0.72, 0.81, [0.1, 0.1, 0.1]);
     for (const [lx, lz, ph] of [[-0.25, -0.3, 1], [0.25, -0.3, -1], [-0.25, 0.3, -1], [0.25, 0.3, 1]]) L(lx - 0.08, 0, lz - 0.08 + sw * 0.15 * ph, lx + 0.08, 0.25, lz + 0.08 + sw * 0.15 * ph, [c[0] * 0.85, c[1] * 0.75, c[2] * 0.75]);
   } else if (t === 'cow') {
@@ -880,6 +908,11 @@ function drawMob(dyn, m) {
     L(-0.35, 0.5, -0.6, 0.35, 1.1, 0.5, c); L(-0.2, 0.9, -0.3, 0.1, 1.12, 0.1, [0.95, 0.95, 0.95]); L(0.05, 0.6, -0.55, 0.36, 1.12, -0.2, [0.95, 0.95, 0.95]);
     L(-0.25, 0.8, 0.5, 0.25, 1.25, 0.9, [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1]); L(-0.17, 0.82, 0.88, 0.17, 1.0, 0.95, [0.85, 0.7, 0.6]);
     L(-0.3, 1.2, 0.55, -0.22, 1.34, 0.62, [0.95, 0.95, 0.85]); L(0.22, 1.2, 0.55, 0.3, 1.34, 0.62, [0.95, 0.95, 0.85]);
+    // Unregelmäßige dunkle Fellflecken auf beiden Flanken.
+    L(-0.358, 0.63, -0.42, -0.352, 0.88, -0.18, [0.12, 0.10, 0.085]);
+    L(-0.358, 0.88, 0.02, -0.352, 1.04, 0.30, [0.16, 0.13, 0.11]);
+    L(0.352, 0.70, -0.34, 0.358, 0.96, -0.08, [0.13, 0.105, 0.09]);
+    L(0.352, 0.58, 0.20, 0.358, 0.78, 0.40, [0.18, 0.15, 0.13]);
     L(-0.17, 1.08, 0.88, -0.1, 1.14, 0.9, [0.05, 0.05, 0.05]); L(0.1, 1.08, 0.88, 0.17, 1.14, 0.9, [0.05, 0.05, 0.05]);
     for (const [lx, lz, ph] of [[-0.22, -0.45, 1], [0.22, -0.45, -1], [-0.22, 0.35, -1], [0.22, 0.35, 1]]) L(lx - 0.09, 0, lz - 0.09 + sw * 0.14 * ph, lx + 0.09, 0.5, lz + 0.09 + sw * 0.14 * ph, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8]);
   } else if (t === 'sheep') {
@@ -889,6 +922,11 @@ function drawMob(dyn, m) {
   } else if (t === 'chicken') {
     L(-0.15, 0.25, -0.2, 0.15, 0.6, 0.2, [0.97, 0.97, 0.97]); L(-0.08, 0.55, 0.12, 0.08, 0.82, 0.27, [0.97, 0.97, 0.97]); L(-0.04, 0.62, 0.27, 0.04, 0.68, 0.35, [0.95, 0.6, 0.1]); L(-0.02, 0.8, 0.14, 0.02, 0.9, 0.24, [0.85, 0.1, 0.1]);
     L(-0.12, 0.4, -0.3, 0.12, 0.55, -0.18, [0.9, 0.9, 0.9]);
+    // Augen, Flügelkante und getrennte Schnabelspitze.
+    L(-0.09, 0.73, 0.265, -0.045, 0.785, 0.278, [0.035, 0.025, 0.02]);
+    L(0.045, 0.73, 0.265, 0.09, 0.785, 0.278, [0.035, 0.025, 0.02]);
+    L(-0.155, 0.34, 0.02, -0.145, 0.48, 0.16, [0.78, 0.78, 0.76]);
+    L(0.145, 0.34, 0.02, 0.155, 0.48, 0.16, [0.78, 0.78, 0.76]);
     L(-0.1, 0, -0.03 + sw * 0.1, -0.06, 0.25, 0.01 + sw * 0.1, [0.95, 0.7, 0.1]); L(0.06, 0, -0.03 - sw * 0.1, 0.1, 0.25, 0.01 - sw * 0.1, [0.95, 0.7, 0.1]);
   } else if (t === 'fox' || t === 'bear') {
     const c=d.col,k=t==='bear'?1.25:0.78;
