@@ -1,15 +1,53 @@
-/* VoxelCraft PeerJS multiplayer */
+/* VoxelCraft PeerJS multiplayer — resilient room setup and diagnostics */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const PREFIX = 'voxelcraft-';
+  const CONNECT_TIMEOUT = 20000;
   const links = new Map();
   const remotes = new Map();
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
-  const say = (message) => { $('mpStatus').textContent = message; };
-  const send = (conn, packet) => { if (conn && conn.open) conn.send(packet); };
-  const broadcast = (packet, except) => { for (const [id, conn] of links) if (id !== except) send(conn, packet); };
-  const localId = () => peer ? peer.id : 'player';
+  let pendingTimer = null, hostAttempts = 0;
+
+  const say = (message) => {
+    const status = $('mpStatus');
+    if (status) status.textContent = message;
+    console.info('[VoxelCraft Multiplayer]', message);
+  };
+  const makeRoomCode = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(8);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.from(bytes, b => chars[b % chars.length]).join('');
+  };
+  const errorMessage = (error, stage) => {
+    const type = error && error.type ? error.type : 'unknown';
+    const details = {
+      'peer-unavailable': 'Raum nicht gefunden. Prüfe den Code und ob der Host noch verbunden ist.',
+      'unavailable-id': 'Diese Raum-ID ist bereits belegt. Es wird ein neuer Code erstellt.',
+      network: 'PeerJS-Signalserver nicht erreichbar. Prüfe Internetverbindung oder Firewall.',
+      'socket-error': 'WebSocket zum PeerJS-Signalserver fehlgeschlagen.',
+      'socket-closed': 'Verbindung zum PeerJS-Signalserver wurde unerwartet geschlossen.',
+      'server-error': 'PeerJS-Signalserver meldet einen Fehler.',
+      'invalid-id': 'Ungültige Raum-ID.',
+      'browser-incompatible': 'Dieser Browser unterstützt die benötigte WebRTC-Funktion nicht.',
+      'ssl-unavailable': 'Sichere PeerJS-Verbindung nicht verfügbar.',
+      webrtc: 'WebRTC konnte keine direkte Verbindung aufbauen. Netzwerk/NAT kann dies verhindern.',
+      'not-open-yet': 'Datenverbindung war beim Senden noch nicht geöffnet.'
+    };
+    const message = details[type] || (error && error.message) || 'Unbekannter PeerJS-Fehler';
+    return stage + ' · ' + message + ' [' + type + ']';
+  };
+  const send = (conn, packet) => {
+    if (!conn || !conn.open) return false;
+    try { conn.send(packet); return true; }
+    catch (error) { console.warn('[VoxelCraft Multiplayer] Sendefehler', error); say(errorMessage(error, 'Senden')); return false; }
+  };
+  const broadcast = (packet, except) => {
+    for (const [id, conn] of links) if (id !== except) send(conn, packet);
+  };
+  const localId = () => peer && peer.id ? peer.id : 'player';
   const snapshot = () => ({
     type: 'world', seed: SEED, seedStr: G.seedStr,
     spawn: G.worldSpawn || { x: P.x, z: P.z },
@@ -17,44 +55,63 @@
     edits: [...allEdits.entries()]
   });
   function showPlayers() {
-    $('mpPlayers').textContent = remotes.size ? 'Spieler: ' + [...remotes.keys()].map(x => x.replace(PREFIX, '')).join(', ') : '';
+    $('mpPlayers').textContent = remotes.size
+      ? 'Spieler: ' + [...remotes.keys()].map(x => x.replace(PREFIX, '')).join(', ')
+      : '';
   }
   function applyWorld(packet) {
-    if (role !== 'guest') return;
+    if (role !== 'guest' || !packet || !packet.player) return;
+    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear();
     resetState();
-    SEED = packet.seed | 0; G.seedStr = String(packet.seedStr || packet.seed);
+    SEED = packet.seed | 0;
+    G.seedStr = String(packet.seedStr || packet.seed);
     for (const [key, edits] of packet.edits || []) allEdits.set(key, edits);
     begin(true);
-    G.worldSpawn = packet.spawn;
+    G.worldSpawn = packet.spawn || { x: packet.player.x, z: packet.player.z };
     ensureAround(packet.player.x, packet.player.z);
     Object.assign(P, packet.player);
     P.px = P.x; P.py = P.y; P.pz = P.z;
-    say('Welt synchronisiert · verbunden');
+    say('Welt synchronisiert · Mehrspieler verbunden');
   }
   function updateRemote(packet) {
     if (!packet.id || packet.id === localId() || !packet.p) return;
     let mob = remotes.get(packet.id);
     if (!mob) {
-      mob = { type:'zombie', remotePeer:packet.id, x:packet.p.x, y:packet.p.y, z:packet.p.z,
-        vx:0,vy:0,vz:0,hp:20,cd:0,wt:0,dx:0,dz:0,og:false,hurt:0,flee:0,
-        fleeX:0,fleeZ:0,hitH:false,yaw:0,walk:0,fuse:0,shoot:1,side:1,angry:false };
-      remotes.set(packet.id, mob); mobs.push(mob);
+      mob = { type: 'zombie', remotePeer: packet.id, x: packet.p.x, y: packet.p.y, z: packet.p.z,
+        vx: 0, vy: 0, vz: 0, hp: 20, cd: 0, wt: 0, dx: 0, dz: 0, og: false, hurt: 0, flee: 0,
+        fleeX: 0, fleeZ: 0, hitH: false, yaw: 0, walk: 0, fuse: 0, shoot: 1, side: 1, angry: false };
+      remotes.set(packet.id, mob);
+      mobs.push(mob);
     }
     const p = packet.p;
-    mob.x += (p.x - mob.x) * 0.5; mob.y += (p.y - mob.y) * 0.5; mob.z += (p.z - mob.z) * 0.5;
+    mob.x += (p.x - mob.x) * 0.5;
+    mob.y += (p.y - mob.y) * 0.5;
+    mob.z += (p.z - mob.z) * 0.5;
     mob.yaw = Number.isFinite(p.yaw) ? p.yaw : 0;
     mob.walk += Math.min(1, p.walk || 0) * 0.12;
     showPlayers();
   }
   function removeRemote(id) {
     const mob = remotes.get(id);
-    if (mob) { const n = mobs.indexOf(mob); if (n >= 0) mobs.splice(n, 1); remotes.delete(id); }
+    if (mob) {
+      const n = mobs.indexOf(mob);
+      if (n >= 0) mobs.splice(n, 1);
+      remotes.delete(id);
+    }
     showPlayers();
   }
   function handle(conn, packet) {
     if (!packet || typeof packet !== 'object') return;
-    if (packet.type === 'hello' && role === 'host') { send(conn, snapshot()); return; }
+    if (packet.type === 'hello' && role === 'host') {
+      if (state === 'play') send(conn, snapshot());
+      else send(conn, { type: 'waiting', message: 'Der Host startet die Welt. Bitte kurz warten.' });
+      return;
+    }
+    if (packet.type === 'waiting' && role === 'guest') {
+      say(packet.message || 'Verbunden · Warte auf die Welt des Hosts …');
+      return;
+    }
     if (packet.type === 'world' && role === 'guest') { applyWorld(packet); return; }
     if (packet.type === 'player') {
       updateRemote(packet);
@@ -75,56 +132,143 @@
     }
   }
   function attach(conn) {
-    links.set(conn.peer, conn);
+    if (!conn || !conn.peer) {
+      say('PeerJS hat keine gültige Datenverbindung zurückgegeben.');
+      return;
+    }
+    const id = conn.peer;
+    let opened = false, closed = false;
+    const timeout = setTimeout(() => {
+      if (opened || closed || conn.open) return;
+      closed = true;
+      links.delete(id);
+      say('Zeitüberschreitung: Raum antwortet nicht. Host-Code und Netzwerk prüfen.');
+      try { conn.close(); } catch (_) {}
+    }, CONNECT_TIMEOUT);
+
     conn.on('open', () => {
-      say('Verbunden · ' + conn.peer.replace(PREFIX, ''));
-      if (role === 'guest') send(conn, { type:'hello' });
-      else if (state === 'play') send(conn, snapshot());
+      if (closed) return;
+      opened = true;
+      clearTimeout(timeout);
+      links.set(id, conn);
+      say(role === 'guest' ? 'Datenkanal offen · fordere Welt an …' : 'Spieler verbunden · ' + id.replace(PREFIX, ''));
+      if (role === 'guest') send(conn, { type: 'hello' });
+      showPlayers();
     });
     conn.on('data', packet => handle(conn, packet));
-    conn.on('close', () => { links.delete(conn.peer); removeRemote(conn.peer); say('Spieler hat Verbindung getrennt'); });
-    conn.on('error', error => { console.warn(error); say('Verbindungsfehler'); });
+    conn.on('close', () => {
+      closed = true;
+      clearTimeout(timeout);
+      links.delete(id);
+      removeRemote(id);
+      if (role === 'guest') say('Verbindung zum Host getrennt.');
+      else say('Spieler hat Verbindung getrennt.');
+    });
+    conn.on('error', error => {
+      closed = true;
+      clearTimeout(timeout);
+      console.warn('[VoxelCraft Multiplayer] Datenkanalfehler', error);
+      say(errorMessage(error, 'Datenverbindung'));
+    });
   }
   function disconnect() {
+    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     for (const conn of links.values()) try { conn.close(); } catch (_) {}
     links.clear();
     for (const id of [...remotes.keys()]) removeRemote(id);
-    if (peer) try { peer.destroy(); } catch (_) {}
-    peer = null; role = null; sentWorld = false;
+    if (peer) {
+      const old = peer;
+      peer = null;
+      try { old.destroy(); } catch (_) {}
+    }
+    role = null; room = ''; sentWorld = false; hostAttempts = 0;
+  }
+  function listenPeer(candidate, stage) {
+    candidate.on('disconnected', () => {
+      if (peer !== candidate || candidate.destroyed) return;
+      say('Signalserver getrennt · versuche erneut zu verbinden …');
+      try { candidate.reconnect(); } catch (error) { say(errorMessage(error, 'Reconnect')); }
+    });
+    candidate.on('error', error => {
+      console.error('[VoxelCraft Multiplayer] PeerJS-Fehler', stage, error);
+      if (peer !== candidate) return;
+      if (stage === 'Raum erstellen' && error && error.type === 'unavailable-id' && hostAttempts < 4) {
+        try { candidate.destroy(); } catch (_) {}
+        room = makeRoomCode();
+        $('mpRoom').value = room;
+        say('Raumcode war belegt · neuer Code wird erstellt …');
+        pendingTimer = setTimeout(createHostPeer, 400);
+        return;
+      }
+      say(errorMessage(error, stage));
+    });
+    candidate.on('close', () => {
+      if (peer === candidate) say('PeerJS-Verbindung geschlossen.');
+    });
+  }
+  function createHostPeer() {
+    hostAttempts++;
+    const candidate = new Peer(PREFIX + room, { debug: 1 });
+    peer = candidate;
+    say('Raum wird beim PeerJS-Signalserver registriert …');
+    let ready = false;
+    const timer = setTimeout(() => {
+      if (peer === candidate && !ready) say('Keine Antwort vom Signalserver. Prüfe Internet/Firewall (PeerJS nutzt Port 443).');
+    }, 15000);
+    candidate.on('open', id => {
+      ready = true; clearTimeout(timer);
+      if (peer !== candidate) return;
+      $('mpRoom').value = room;
+      say('Raum bereit · Code ' + room + ' · jetzt Neue Welt starten');
+      console.info('[VoxelCraft Multiplayer] Host peer id:', id);
+    });
+    candidate.on('connection', attach);
+    listenPeer(candidate, 'Raum erstellen');
   }
   $('mpHost').addEventListener('click', () => {
-    if (typeof Peer === 'undefined') return say('PeerJS konnte nicht geladen werden');
-    disconnect(); role = 'host';
-    room = Math.random().toString(36).slice(2, 8).toUpperCase();
+    if (typeof Peer === 'undefined') return say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
+    disconnect();
+    role = 'host';
+    room = makeRoomCode();
     $('mpRoom').value = room;
-    peer = new Peer(PREFIX + room);
-    say('Erstelle Raum …');
-    peer.on('open', () => say('Raum ' + room + ' bereit · starte jetzt Neue Welt'));
-    peer.on('connection', attach);
-    peer.on('error', error => { console.error(error); say('Raumfehler: ' + (error.type || 'PeerJS')); });
+    createHostPeer();
   });
   $('mpJoin').addEventListener('click', () => {
-    if (typeof Peer === 'undefined') return say('PeerJS konnte nicht geladen werden');
-    const code = $('mpRoom').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    if (code.length < 4) return say('Bitte einen gültigen Raum-Code eingeben');
-    disconnect(); role = 'guest'; peer = new Peer();
-    say('Verbinde mit Raum ' + code + ' …');
-    peer.on('open', () => attach(peer.connect(PREFIX + code, { reliable:true })));
-    peer.on('error', error => { console.error(error); say('Verbindung fehlgeschlagen: ' + (error.type || 'PeerJS')); });
+    if (typeof Peer === 'undefined') return say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
+    const code = $('mpRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 8) return say('Bitte den vollständigen 8-stelligen Raum-Code eingeben.');
+    disconnect();
+    role = 'guest';
+    const candidate = new Peer({ debug: 1 });
+    peer = candidate;
+    say('Verbinde mit PeerJS-Signalserver …');
+    let connecting = false;
+    const timer = setTimeout(() => {
+      if (peer === candidate && !candidate.open) say('PeerJS-Signalserver antwortet nicht. Internetverbindung/Port 443 prüfen.');
+    }, 15000);
+    candidate.on('open', id => {
+      clearTimeout(timer);
+      if (peer !== candidate || connecting) return;
+      connecting = true;
+      say('Signalserver verbunden · suche Raum ' + code + ' …');
+      const conn = candidate.connect(PREFIX + code, { reliable: true });
+      attach(conn);
+    });
+    listenPeer(candidate, 'Beitreten');
   });
 
   const originalSetBlock = setBlock;
   setBlock = function (x, y, z, id, record = true) {
     originalSetBlock(x, y, z, id, record);
     if (remoteEdit || !peer || !links.size) return;
-    const packet = { type:'block', x, y, z, id };
+    const packet = { type: 'block', x, y, z, id };
     if (role === 'host') broadcast(packet);
     else if (role === 'guest') for (const conn of links.values()) send(conn, packet);
   };
 
   setInterval(() => {
     if (!peer || !links.size || state !== 'play') return;
-    const packet = { type:'player', id:localId(), p:{ x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,walk:Math.hypot(P.vx,P.vz) } };
+    const packet = { type: 'player', id: localId(), p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
     if (role === 'host') broadcast(packet);
     else for (const conn of links.values()) send(conn, packet);
     if (role === 'host' && !sentWorld) {
@@ -133,5 +277,11 @@
     }
   }, 100);
 
-  window.VoxelCraftMultiplayer = { disconnect, get role(){return role;}, get room(){return room;} };
+  window.VoxelCraftMultiplayer = {
+    disconnect,
+    get role() { return role; },
+    get room() { return room; },
+    get connectedPlayers() { return links.size; },
+    get peerId() { return peer && peer.id; }
+  };
 })();
