@@ -102,3 +102,56 @@ test('PeerJS cloud: two local peers establish a real WebRTC data channel', async
   });
   expect(result.ok, result.error || 'PeerJS real data channel should connect').toBe(true);
 });
+
+test('Legacy six-character room code remains joinable', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/');
+  await expect(page.locator('#mpStatus')).toContainText('PeerJS-Client v18');
+  await page.locator('#mpRoom').fill('YA6EGC');
+  await page.locator('#mpJoin').click();
+  await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
+  const target = await page.evaluate(() => window.__mpConnectTarget);
+  expect(target).toBe('voxelcraft-YA6EGC');
+});
+
+test('Joining own room in same tab does not destroy host peer', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/');
+  await page.locator('#mpHost').click();
+  await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
+  const code = await page.locator('#mpRoom').inputValue();
+  await page.locator('#mpJoin').click();
+  await expect(page.locator('#mpStatus')).toContainText('Das ist dein eigener Raum');
+  const stillAlive = await page.evaluate(() => window.__mpPeers[0].destroyed === false);
+  expect(stillAlive).toBe(true);
+  expect(code).toMatch(/^[A-Z0-9]{8}$/);
+});
+
+test('Host collects guest profile for multiplayer archive', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/');
+  await page.locator('#mpHost').click();
+  await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
+  const archive = await page.evaluate(async () => {
+    const peer = window.__mpPeers[0];
+    const handlers = {};
+    const conn = {
+      peer: 'voxelcraft-guest', open: true,
+      on(event, fn) { (handlers[event] ||= []).push(fn); return this; },
+      emit(event, value) { for (const fn of handlers[event] || []) fn(value); },
+      send(packet) { (window.__hostSent ||= []).push(packet); },
+      close() { this.open = false; this.emit('close'); }
+    };
+    peer.emit('connection', conn);
+    conn.emit('open');
+    conn.emit('data', { type: 'hello', clientId: 'guest-device', profile: { seed: 123, inv: [], p: { x: 1, y: 2, z: 3 } } });
+    const data = await window.VoxelCraftMultiplayer.exportArchive();
+    return { playerIds: data.players.map(row => row[0]), room: data.roomCode, role: data.role };
+  });
+  expect(archive.playerIds).toContain('guest-device');
+  expect(archive.room).toMatch(/^[A-Z0-9]{8}$/);
+  expect(archive.role).toBe('host');
+});
