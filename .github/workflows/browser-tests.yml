@@ -7,18 +7,30 @@ on:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm install --no-save @playwright/test http-server
       - run: npx playwright install --with-deps chromium
-      - name: Full desktop Chromium test
-        run: npx playwright test --project=desktop-chromium
-      - name: Full mobile Chromium test
-        run: npx playwright test --project=mobile-chromium
+      - name: Ten alternating debug and full Chromium browser runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for round in $(seq 1 10); do
+            echo "========== DEBUG ROUND $round =========="
+            node tests/debug-check.js --round "$round"
+            if (( round % 2 == 1 )); then
+              echo "========== FULL DESKTOP CHROMIUM RUN $round =========="
+              npm run test:desktop
+            else
+              echo "========== FULL MOBILE CHROMIUM RUN $round =========="
+              npm run test:mobile
+            fi
+          done
       - name: Upload browser traces on failure
         if: failure()
         uses: actions/upload-artifact@v4
