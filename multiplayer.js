@@ -3,11 +3,34 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const PREFIX = 'voxelcraft-';
-  const CONNECT_TIMEOUT = 20000;
+  const CONNECT_TIMEOUT = 30000;
+  const MAX_NET_RETRIES = 3;
   const links = new Map();
   const remotes = new Map();
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
-  let pendingTimer = null, hostAttempts = 0, worldReceived = false;
+  let pendingTimer = null, hostAttempts = 0, worldReceived = false, netRetries = 0;
+
+  // STUN + TURN: hilft bei Routern, Mobilnetzen und restriktiven WLANs.
+  const ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'],
+      username: 'openrelayproject', credential: 'openrelayproject' }
+  ];
+  // Optional eigener Signalserver / eigene ICE-Server:
+  // localStorage.vcPeerServer = '{"host":"mein-server.de","port":443,"path":"/","secure":true}'
+  // localStorage.vcIceServers = '[{"urls":"turn:...","username":"..","credential":".."}]'
+  const readJson = (key) => {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; }
+    catch (_) { return null; }
+  };
+  const peerOptions = () => {
+    const custom = readJson('vcPeerServer') || {};
+    const ice = readJson('vcIceServers');
+    return Object.assign({ debug: 1, config: { iceServers: Array.isArray(ice) ? ice : ICE_SERVERS, iceCandidatePoolSize: 4 } }, custom);
+  };
+  const isNetworkError = (error) => !!error && ['network', 'socket-error', 'socket-closed', 'server-error'].includes(error.type);
 
   const say = (message) => {
     const status = $('mpStatus');
@@ -199,9 +222,9 @@
       peer = null;
       try { old.destroy(); } catch (_) {}
     }
-    role = null; room = ''; sentWorld = false; worldReceived = false; hostAttempts = 0;
+    role = null; room = ''; sentWorld = false; worldReceived = false; hostAttempts = 0; netRetries = 0;
   }
-  function listenPeer(candidate, stage) {
+  function listenPeer(candidate, stage, retry) {
     candidate.on('disconnected', () => {
       if (peer !== candidate || candidate.destroyed) return;
       say('Signalserver getrennt · versuche erneut zu verbinden …');
@@ -218,6 +241,13 @@
         pendingTimer = setTimeout(createHostPeer, 400);
         return;
       }
+      if (retry && !candidate.open && isNetworkError(error) && netRetries < MAX_NET_RETRIES) {
+        netRetries++;
+        try { candidate.destroy(); } catch (_) {}
+        say('Signalserver nicht erreichbar · neuer Versuch ' + netRetries + '/' + MAX_NET_RETRIES + ' …');
+        pendingTimer = setTimeout(retry, 1500 * netRetries);
+        return;
+      }
       say(errorMessage(error, stage));
     });
     candidate.on('close', () => {
@@ -226,7 +256,7 @@
   }
   function createHostPeer() {
     hostAttempts++;
-    const candidate = new Peer(PREFIX + room, { debug: 1 });
+    const candidate = new Peer(PREFIX + room, peerOptions());
     peer = candidate;
     say('Raum wird beim PeerJS-Signalserver registriert …');
     let ready = false;
@@ -241,7 +271,7 @@
       console.info('[VoxelCraft Multiplayer] Host peer id:', id);
     });
     candidate.on('connection', attach);
-    listenPeer(candidate, 'Raum erstellen');
+    listenPeer(candidate, 'Raum erstellen', createHostPeer);
   }
   $('mpHost').addEventListener('click', () => {
     if (typeof Peer === 'undefined') return say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
@@ -251,20 +281,15 @@
     $('mpRoom').value = room;
     createHostPeer();
   });
-  $('mpJoin').addEventListener('click', () => {
-    if (typeof Peer === 'undefined') return say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
-    const code = $('mpRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length !== 8) return say('Bitte den vollständigen 8-stelligen Raum-Code eingeben.');
-    disconnect();
-    role = 'guest';
-    const candidate = new Peer({ debug: 1 });
+  function startJoin(code) {
+    const candidate = new Peer(peerOptions());
     peer = candidate;
     say('Verbinde mit PeerJS-Signalserver …');
     let connecting = false;
     const timer = setTimeout(() => {
       if (peer === candidate && !candidate.open) say('PeerJS-Signalserver antwortet nicht. Internetverbindung/Port 443 prüfen.');
     }, 15000);
-    candidate.on('open', id => {
+    candidate.on('open', () => {
       clearTimeout(timer);
       if (peer !== candidate || connecting) return;
       connecting = true;
@@ -272,7 +297,19 @@
       const conn = candidate.connect(PREFIX + code, { reliable: true });
       attach(conn);
     });
-    listenPeer(candidate, 'Beitreten');
+    listenPeer(candidate, 'Beitreten', () => { if (role === 'guest') startJoin(code); });
+  }
+  $('mpJoin').addEventListener('click', () => {
+    if (typeof Peer === 'undefined') return say('PeerJS wurde nicht geladen. CDN-Verbindung fehlgeschlagen.');
+    const code = $('mpRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 8) return say('Bitte den vollständigen 8-stelligen Raum-Code eingeben.');
+    // Eigenen Raum nicht im selben Tab beitreten: das würde den Host-Peer zerstören.
+    if (role === 'host' && code === room) {
+      return say('Das ist dein eigener Raum. Zum Testen den Code in einem zweiten Tab/Fenster oder auf einem anderen Gerät eingeben.');
+    }
+    disconnect();
+    role = 'guest';
+    startJoin(code);
   });
 
   const originalSetBlock = setBlock;
