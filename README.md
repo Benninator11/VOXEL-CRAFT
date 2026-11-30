@@ -71,3 +71,11 @@ Der 60-FPS-Test auf echter Hardware steht aus (getestet nur per Software-Renderi
 - Spielerpositionen und Blickrichtung werden laufend übertragen; Blockänderungen werden über den Host an alle verbundenen Spieler verteilt.
 - PeerJS nutzt standardmäßig den öffentlichen PeerServer zur Verbindungsanbahnung. Je nach Netzwerk kann zusätzliche TURN-Unterstützung erforderlich sein.
 - Das Spiel sollte über HTTPS oder localhost laufen.
+
+
+## Neu in 0.4 – Wildnis-Update
+- Neue Kreaturen: Füchse, Wald-Bären, Schleime und Fledermäuse mit eigenen Modellen, Biome-/Höhlen-Spawns und Beute.
+- Neue Materialien: Leder, Federn, Schleimkugeln, Waldbeeren und Kristallsplitter.
+- Kristallschwert als neues Werkzeug mit eigenem Werkbank-Rezept.
+- Mehr prozedurale Strukturen: Wachtürme, überwucherte Lagerplätze und alte Steinkreise mit Kisten und Erz.
+- Strukturen werden seedbasiert erzeugt und sind bei gleichem Seed reproduzierbar.
