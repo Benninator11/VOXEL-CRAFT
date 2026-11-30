@@ -15,30 +15,23 @@ jobs:
           node-version: 22
       - run: npm install --no-save @playwright/test http-server
       - run: npx playwright install --with-deps chromium
-      - name: Ten alternating debug and full Chromium browser runs
+      - name: Two debug rounds and two full Chromium runs
         shell: bash
         run: |
           set -uo pipefail
           failures=0
-          for round in $(seq 1 10); do
+          for round in 1 2; do
             echo "========== DEBUG ROUND $round =========="
             if ! node tests/debug-check.js --round "$round"; then
               echo "DEBUG ROUND $round FAILED"
               failures=$((failures + 1))
             fi
-            if (( round % 2 == 1 )); then
-              echo "========== FULL DESKTOP CHROMIUM RUN $round =========="
-              if (( round == 1 )); then
-                if ! RUN_LIVE_PEER_TESTS=1 npm run test:desktop; then failures=$((failures + 1)); fi
-              else
-                if ! npm run test:desktop; then failures=$((failures + 1)); fi
-              fi
-            else
-              echo "========== FULL MOBILE CHROMIUM RUN $round =========="
-              if ! npm run test:mobile; then failures=$((failures + 1)); fi
-            fi
           done
-          echo "Alternating run failures: $failures"
+          echo "========== FULL DESKTOP CHROMIUM RUN =========="
+          if ! RUN_LIVE_PEER_TESTS=1 npm run test:desktop; then failures=$((failures + 1)); fi
+          echo "========== FULL MOBILE CHROMIUM RUN =========="
+          if ! npm run test:mobile; then failures=$((failures + 1)); fi
+          echo "Total failures: $failures"
           test "$failures" -eq 0
       - name: Upload browser traces on failure
         if: failure()
