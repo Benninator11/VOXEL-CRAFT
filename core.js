@@ -381,7 +381,7 @@ function buildMesh(ch) {
       const tl = tileFor(id, 2), u0 = ((tl % 16) + 0.001) / 16, u1 = ((tl % 16) + 0.999) / 16, v0 = (Math.floor(tl / 16) + 0.001) / 16, v1 = (Math.floor(tl / 16) + 0.999) / 16, kk = 0.95 * jit * cave, T3 = tn || [1, 1, 1];
       for (const [ax0, az0, ax1, az1] of [[0, 0, 1, 1], [1, 0, 0, 1]]) {
         const V = [[ax0, 0, az0, u0, v1], [ax1, 0, az1, u1, v1], [ax1, 1, az1, u1, v0], [ax0, 1, az0, u0, v0]];
-        for (const q of [0, 1, 2, 0, 2, 3]) { const v = V[q]; op.push(ox + x + v[0], y + v[1], oz + z + v[2], v[3], v[4], kk * T3[0], kk * T3[1], kk * T3[2]); }
+        for (const q of [0, 1, 2, 0, 2, 3]) { const v = V[q]; op.push(ox + x + v[0], y + v[1], oz + z + v[2], v[3], v[4], -kk * T3[0], kk * T3[1], kk * T3[2]); }
       }
       continue;
     }
@@ -423,7 +423,23 @@ const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;
-void main(){gl_Position=m*vec4(p,1.);vc=c;vt=t;vd=length(p-cam);vpos=mod(p,64.0);}`));
+float windHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+void main(){
+ vec3 wp=p;
+ float isPlant=step(c.r, -0.00001);
+ if(isPlant>0.5){
+   vec2 cell=floor(p.xz);
+   float phase=windHash(cell)*6.2831853;
+   float strength=0.55+windHash(cell+vec2(19.7,43.1))*0.75;
+   float gust=sin(time*0.73+phase+sin(time*0.19+phase*1.7)*0.8);
+   float flutter=sin(time*1.91+phase*2.3+p.y*2.1)*0.16;
+   float height=clamp(fract(p.y),0.0,1.0);
+   float bend=(0.075*gust+flutter*0.025)*strength*height;
+   wp.x+=bend;
+   wp.z+=(cos(time*0.51+phase*1.3)*0.045*strength+flutter*0.018)*height;
+ }
+ gl_Position=m*vec4(wp,1.);vc=vec3(abs(c.r),c.g,c.b);vt=t;vd=length(wp-cam);vpos=mod(wp,64.0);
+}`));
 gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;uniform sampler2D tex;uniform vec3 fog;uniform float fn,ff,light,alpha,waterPass,time;
 float hash31(vec3 p){vec3 q=fract(p*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float filmic(float x){return (x*(2.15*x+0.035))/(x*(2.05*x+0.58)+0.16);}
