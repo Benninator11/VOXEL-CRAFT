@@ -36,7 +36,7 @@ const checks = [
   [
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v19 bereit')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=20')],
-    ['service worker cache is v23', () => files.sw.includes('voxel-v23')],
+    ['service worker cache is v23', () => files.sw.includes('voxel-v24')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
@@ -85,8 +85,9 @@ const checks = [
     ['archive warns that the live connection is not embedded', () => files.game.includes('Eine aktive PeerJS-Verbindung wird nicht gespeichert')]
   ],
   [
-    ['atlas uses 256 px per tile', () => files.textures.includes('const TS = 256, AT = 16')],
-    ['atlas canvas is 4096 square', () => files.textures.includes('atlas.width = atlas.height = TS * AT') && files.textures.includes('const TS = 256')],
+    ['atlas uses 256 px per tile', () => files.textures.includes('const TS = TOUCH_RENDERER ? 128 : 256, AT = 16')],
+    ['atlas canvas scales safely for touch devices', () => files.textures.includes('TOUCH_RENDERER ? 128 : 256') && files.textures.includes('atlas.width = atlas.height = TS * AT') && files.textures.includes('navigator.maxTouchPoints')],
+    ['touch devices use a 2048 square atlas', () => files.textures.includes('const TS = TOUCH_RENDERER ? 128 : 256')],
     ['high-resolution material microdetail is applied', () => files.textures.includes('function addMaterialMicrodetail()') && files.textures.includes('addMaterialMicrodetail();') && ['grass','stone','wood','leaves','cobble'].every(x => files.textures.includes("'" + x + "'"))],
     ['texture regions use distinct clustered tones', () => files.textures.includes('const region = hash(x >> 4, y >> 4, id + 83)') && files.textures.includes('patchTone')],
     ['models use a stepped per-part palette', () => files.game.includes('partTones = [0.82, 0.91, 1.0, 1.09, 1.18]') && files.game.includes('lastToneByColor')],
