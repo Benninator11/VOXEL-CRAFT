@@ -97,12 +97,16 @@
     for (const [id, conn] of links) if (id !== except) send(conn, packet);
   };
   const localId = () => peer && peer.id ? peer.id : 'player';
-  const snapshot = () => ({
-    type: 'world', seed: SEED, seedStr: G.seedStr,
-    spawn: G.worldSpawn || { x: P.x, z: P.z },
-    player: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch },
-    edits: [...allEdits.entries()], playerProfiles: [...playerProfiles.entries()]
-  });
+  const snapshot = () => {
+    const self = localProfile();
+    if (self) playerProfiles.set(clientId, self);
+    return {
+      type: 'world', seed: SEED, seedStr: G.seedStr,
+      spawn: G.worldSpawn || { x: P.x, z: P.z },
+      player: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch },
+      edits: [...allEdits.entries()], playerProfiles: [...playerProfiles.entries()]
+    };
+  };
   function showPlayers() {
     $('mpPlayers').textContent = remotes.size
       ? 'Spieler: ' + [...remotes.keys()].map(x => x.replace(PREFIX, '')).join(', ')
