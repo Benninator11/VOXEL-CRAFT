@@ -37,7 +37,7 @@ Dev-Konsole im Browser: `cmd('time 0.7')`, `cmd('give 107 1')`, `cmd('spawn zomb
 - Mobs drehen sich in Laufrichtung und animieren die Beine; Items ohne Seitenkanten; Schwert-Haltung wie in Minecraft
 
 ## Umgesetzt
-- Unendliche Welt, Chunks 16x16x64 (Höhe 64 statt 256), Streaming mittig nach außen, Recent-Cache, Entladen, Distanznebel
+- Unendliche Welt, Chunks 16x16x96 (Höhe 96), Streaming mittig nach außen, Recent-Cache, Entladen, Distanznebel
 - Terrain: 13 Biome, verzerrte Kontinente, sanfte Ebenen und schroffe Bergrücken, Höhenflüsse und Seen, Höhlen, Erze, Bäume und Hütten (deterministisch nach Seed)
 - Flache Uint8-Chunkdaten, Transparenzpass für Wasser, Rendering mit Tag/Nacht-Beleuchtung
 - Spielerphysik (fester Zeitschritt + Interpolation, AABB), Sturzschaden, Schwimmen + Sauerstoff/Ertrinken
@@ -69,7 +69,8 @@ Der 60-FPS-Test auf echter Hardware steht aus (getestet nur per Software-Renderi
 - Im Hauptmenü **Mehrspieler-Raum erstellen** auswählen und den angezeigten Raum-Code teilen.
 - Der Host startet anschließend mit **Neue Welt** eine Welt. Beitretende geben den Code ein und wählen **Raum beitreten**.
 - Spielerpositionen und Blickrichtung werden laufend übertragen; Blockänderungen werden über den Host an alle verbundenen Spieler verteilt.
-- PeerJS nutzt standardmäßig den öffentlichen PeerServer zur Verbindungsanbahnung. Je nach Netzwerk kann zusätzliche TURN-Unterstützung erforderlich sein.
+- PeerJS nutzt standardmäßig den öffentlichen PeerServer zur Verbindungsanbahnung, STUN/TURN-ICE-Server und automatische Wiederholungen bei Signalserverfehlern.
+- Optional lassen sich ein eigener PeerJS-Signalserver und eigene ICE-Server über `localStorage.vcPeerServer` und `localStorage.vcIceServers` konfigurieren.
 - Das Spiel sollte über HTTPS oder localhost laufen.
 
 
@@ -79,3 +80,19 @@ Der 60-FPS-Test auf echter Hardware steht aus (getestet nur per Software-Renderi
 - Kristallschwert als neues Werkzeug mit eigenem Werkbank-Rezept.
 - Mehr prozedurale Strukturen: Wachtürme, überwucherte Lagerplätze und alte Steinkreise mit Kisten und Erz.
 - Strukturen werden seedbasiert erzeugt und sind bei gleichem Seed reproduzierbar.
+
+
+## Grafik-Update
+- 32×32-Kacheln im Texturatlas mit dichterer Materialvariation für Gras, Erde, Stein, Sand, Holz und Blätter.
+- Überarbeitete Farbabstimmung mit sanfter Filmkurve, feineren Materialdetails und atmosphärischerem Distanznebel.
+- Wasseroberfläche mit mehrschichtigen Wellen, Lichtschimmern und bewegten Reflexen.
+- Dezenter Sonnen-Glow und weiche Randabdunklung, ohne das HUD zu überdecken.
+
+## Welt-Dateien
+- Welten können im Hauptmenü als `.json` exportiert und aus einer solchen Datei importiert werden.
+- Der Export enthält Seed, Spielerstand, Blockänderungen und den lokalen Mehrspieler-Spielerstand.
+
+## Browser-Tests
+- `npm run test:desktop` startet den vollständigen Desktop-Chromium-Lauf.
+- `npm run test:mobile` startet den vollständigen Mobil-Chromium-Lauf mit iPhone-Viewport und Touch-Eingabe.
+- Der optionale echte PeerJS-Internet-Smoke-Test ist mit `RUN_LIVE_PEER_TESTS=1` zuschaltbar.
