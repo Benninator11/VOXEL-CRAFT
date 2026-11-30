@@ -20,7 +20,7 @@ const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 const T = { white: 0, grassTop: 1, grassSide: 2, dirt: 3, stone: 4, sand: 5, water: 6, logSide: 7, logTop: 8, leaves: 9, planks: 10, coal: 11, iron: 12, cobble: 13, glass: 14, tntSide: 15, tntTop: 16, tntBot: 17, benchTop: 18, benchSide: 19, furnFront: 20, furnSide: 21, furnTop: 22, bedTop: 23, bedSide: 24, enchTop: 25, enchSide: 26, crack: 30, mob: 40, skin: 41 };
-const ITEMTILE = { 109: 80, 110: 81, 111: 82, 112: 83, 100: 48, 101: 49, 102: 50, 103: 51, 104: 52, 105: 53, 106: 54, 107: 55, 108: 56, 113: 57, 114: 58, 115: 84, 116: 85, 117: 86, 118: 87, 119: 88, 120: 89, 121: 90, 122: 91 };
+const ITEMTILE = { 109: 80, 110: 81, 111: 82, 112: 83, 100: 48, 101: 49, 102: 50, 103: 51, 104: 52, 105: 53, 106: 54, 107: 55, 108: 56, 113: 57, 114: 58, 115: 84, 116: 85, 117: 86, 118: 87, 119: 88, 120: 89, 121: 90, 122: 91, 123: 53, 124: 82, 125: 49, 126: 50, 127: 54, 128: 56 };
 
 function stoneBase(x, y) { const b = 124 + Math.sin(x * 1.3 + y * 0.7) * 5 + (R() - 0.5) * 16; return [b, b, b + 3]; }
 function genTextures() {
