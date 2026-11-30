@@ -234,7 +234,7 @@ function genChunk(cx, cz) {
         for (let dz=-3; dz<=3; dz++) for (let dx=-3; dx<=3; dx++) { put(sx+dx,ground+7,sz+dz,8); if(Math.abs(dx)===3||Math.abs(dz)===3) put(sx+dx,ground+8,sz+dz,15); }
         put(sx,ground+1,sz,38);
       } else if (kind === 1) {
-        for(let dz=-2;dz<=2;dz++) for(let dx=-2;dx<=2;dx++) if(Math.abs(dx)===2||Math.abs(dz)===2) put(sx+dx,ground+1,sz+dz,13);
+        for(let dz=-2;dz<=2;dz++) for(let dx=-2;dx<=2;dx++) if(Math.abs(dx)===2||Math.abs(dz)===2) put(sx+dx,ground+1,sz+dz,8);
         put(sx-1,ground+1,sz-1,6); put(sx+1,ground+1,sz-1,6); put(sx,ground+1,sz+1,38); put(sx,ground+1,sz,11);
         for(let i=0;i<4;i++) put(sx-2+i,ground+2,sz-2,7);
       } else {
