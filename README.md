@@ -62,3 +62,12 @@ Greedy Meshing (Face-Culling mit AO), Echtzeit-Schatten, dynamische Punktlichter
 vollständiger Rezeptumfang aus Minecraft Java, 40 Werkbänke/Bücher, Redstone-Mechanismen, Feuer, statische Stabilität/Einsturz, Türen, Wasserfluss,
 Tastenbelegung ändern, Partikel nur einfach, Schematics als JSON (Hütte ist im Code), Rüstung/Fallen.
 Der 60-FPS-Test auf echter Hardware steht aus (getestet nur per Software-Rendering, ~30 FPS).
+
+
+## Multiplayer (PeerJS)
+
+- Im Hauptmenü **Mehrspieler-Raum erstellen** auswählen und den angezeigten Raum-Code teilen.
+- Der Host startet anschließend mit **Neue Welt** eine Welt. Beitretende geben den Code ein und wählen **Raum beitreten**.
+- Spielerpositionen und Blickrichtung werden laufend übertragen; Blockänderungen werden über den Host an alle verbundenen Spieler verteilt.
+- PeerJS nutzt standardmäßig den öffentlichen PeerServer zur Verbindungsanbahnung. Je nach Netzwerk kann zusätzliche TURN-Unterstützung erforderlich sein.
+- Das Spiel sollte über HTTPS oder localhost laufen.
