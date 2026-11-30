@@ -76,7 +76,7 @@ input[type=text]::placeholder{color:#888}
 #panel input[type=text]{width:150px;padding:5px;font-size:12px}
 #map{width:min(90vh,90vw);height:min(90vh,90vw);border:3px solid #667;background:#000;image-rendering:pixelated}
 body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:#56b4e9!important}body.cb .th i{background-color:#cc79a7!important}
-</style>
+#multiplayer{margin-top:12px;padding:12px;background:#0009;border:1px solid #777;display:flex;flex-direction:column;gap:7px;align-items:center;width:min(410px,90vw)}#multiplayer strong{font:700 14px "Courier New",monospace;color:#9be477}#multiplayer input{width:100%;min-width:0}#mpStatus{font:12px "Courier New",monospace;color:#ddd;text-align:center;min-height:16px}#mpPlayers{font:11px "Courier New",monospace;color:#bfe8a9;text-align:center}</style>
 </head>
 <body>
 <canvas id="gl"></canvas><canvas id="fx"></canvas>
@@ -97,7 +97,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
  <div class="menubox">
   <button id="bCont">Spielstand fortsetzen</button>
   <input type="text" id="seed" placeholder="Welt-Seed (leer = zufällig)"/>
-  <button id="bNew">Neue Welt</button>
+  <button id="bNew">Neue Welt</button><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><input type="text" id="mpRoom" maxlength="16" placeholder="Raum-Code (z. B. WALD482)"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">Noch nicht verbunden</div><div id="mpPlayers"></div></div>
  </div>
  <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bewegen · <kbd>2×W</kbd> sprinten · <kbd>Shift</kbd> schleichen · <kbd>Space</kbd> springen<br>Linksklick abbauen/angreifen · Rechtsklick platzieren/essen · <kbd>F</kbd> benutzen<br><kbd>E</kbd> Inventar &amp; Handwerk · <kbd>M</kbd> Karte · <kbd>1-9</kbd> Hotbar · <kbd>F3</kbd> Debug</div>
  <div class="ver">VoxelCraft 0.2 – läuft komplett im Browser</div>
@@ -124,5 +124,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 <script src="textures.js"></script>
 <script src="core.js"></script>
 <script src="game.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="multiplayer.js"></script>
 </body>
 </html>
