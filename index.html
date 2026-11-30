@@ -76,12 +76,80 @@ input[type=text]::placeholder{color:#888}
 #panel input[type=text]{width:150px;padding:5px;font-size:12px}
 #map{width:min(90vh,90vw);height:min(90vh,90vw);border:3px solid #667;background:#000;image-rendering:pixelated}
 body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:#56b4e9!important}body.cb .th i{background-color:#cc79a7!important}
-#multiplayer{margin-top:12px;padding:12px;background:#0009;border:1px solid #777;display:flex;flex-direction:column;gap:7px;align-items:center;width:min(410px,90vw)}#multiplayer strong{font:700 14px "Courier New",monospace;color:#9be477}#multiplayer input{width:100%;min-width:0}#mpStatus{font:12px "Courier New",monospace;color:#ddd;text-align:center;min-height:16px}#mpPlayers{font:11px "Courier New",monospace;color:#bfe8a9;text-align:center}</style>
+#multiplayer{margin-top:12px;padding:12px;background:#0009;border:1px solid #777;display:flex;flex-direction:column;gap:7px;align-items:center;width:min(410px,90vw)}#multiplayer strong{font:700 14px "Courier New",monospace;color:#9be477}#multiplayer input{width:100%;min-width:0}#mpStatus{font:12px "Courier New",monospace;color:#ddd;text-align:center;min-height:16px}#mpPlayers{font:11px "Courier New",monospace;color:#bfe8a9;text-align:center}
+/* Mobile-first touch controls */
+#touchControls{display:none;position:absolute;inset:0;pointer-events:none;z-index:8;touch-action:none}
+#touchControls *{touch-action:none}
+#movePad{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(24px,calc(env(safe-area-inset-bottom) + 18px));width:clamp(112px,27vw,154px);height:clamp(112px,27vw,154px);pointer-events:auto;border-radius:50%;display:grid;place-items:center}
+.pad-ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#ffffff20 0 42%,#1119 44% 68%,#ffffff25 70% 73%,#0008 75%);border:2px solid #ffffff70;box-shadow:0 3px 14px #0008,inset 0 0 14px #0008}
+#moveStick{position:absolute;width:43%;height:43%;border-radius:50%;background:linear-gradient(145deg,#dce8d7f0,#65765de8);border:2px solid #f4fff0;box-shadow:0 3px 8px #0009,inset 0 2px 3px #fff8;transform:translate(0,0)}
+.pad-label{position:absolute;bottom:-18px;color:#fff9;font:700 9px monospace;letter-spacing:2px;text-shadow:1px 1px #000}
+#lookPad{position:absolute;right:0;top:0;width:54%;height:72%;pointer-events:auto}
+#touchActions{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(18px,calc(env(safe-area-inset-bottom) + 14px));width:178px;height:210px;pointer-events:none}
+.touch-btn{position:absolute!important;min-width:0!important;width:54px;height:54px;padding:0!important;border-radius:50%!important;display:grid;place-items:center;background:linear-gradient(145deg,#65745cdd,#28352ddd)!important;border:2px solid #e6f4d9!important;box-shadow:0 3px 9px #0009,inset 0 1px 2px #fff7!important;color:#fff!important;font:900 19px monospace!important;letter-spacing:0!important;text-shadow:1px 2px #000!important;pointer-events:auto;user-select:none;-webkit-user-select:none}
+.touch-btn:active,.touch-btn.pressed{transform:scale(.92)!important;background:linear-gradient(145deg,#a1c77d,#435d38)!important}
+.touch-btn.jump{right:4px;bottom:112px;width:62px;height:62px;font-size:26px!important}
+.touch-btn.attack{right:76px;bottom:65px;background:linear-gradient(145deg,#a34a3d,#51221f)!important}
+.touch-btn.place{right:4px;bottom:42px}
+.touch-btn.use{right:76px;bottom:0;width:46px;height:46px;font-size:15px!important}
+.touch-btn.inv{right:132px;bottom:116px;width:42px;height:42px;font-size:10px!important}
+.touch-btn.sprint{left:0;bottom:0;width:46px;height:46px;font-size:10px!important}
+.touch-btn.hotprev{left:0;bottom:56px;width:38px;height:38px;font-size:25px!important}
+.touch-btn.hotnext{left:43px;bottom:56px;width:38px;height:38px;font-size:25px!important}
+#bars{gap:4px}
+@media (pointer:coarse),(max-width:760px){
+ html,body{overscroll-behavior:none}
+ #touchControls{display:block}
+ #info{font-size:10px;max-width:calc(100vw - 120px);padding:4px 6px}
+ #mini{width:88px;height:88px;right:6px;top:6px;border-width:2px}
+ #compass{top:100px;right:6px;width:90px;font-size:10px}
+ #bars{bottom:62px;gap:3px;max-width:94vw}
+ .bar{width:clamp(48px,15vw,92px);height:12px}
+ .bar span{font-size:8px;line-height:10px}
+ #hot{bottom:max(6px,env(safe-area-inset-bottom));max-width:96vw}
+ #hot .slot{width:clamp(30px,8.5vw,43px);height:clamp(30px,8.5vw,43px)}
+ #hot .slot img.ic{width:80%;height:80%}
+ #held{bottom:110px;font-size:12px}
+ #caption{bottom:120px;font-size:13px}
+ #cross{width:14px;height:14px;margin:-7px}
+ #cross:before{left:6px;height:14px}#cross:after{top:6px;width:14px}
+ .screen{padding:12px;overflow:auto}
+ #menu{padding-top:max(22px,env(safe-area-inset-top))}
+ #panel,#chestPanel{max-width:100vw;max-height:88dvh;padding:8px;gap:8px}
+ #grid{grid-template-columns:repeat(9,min(8.7vw,42px))}
+ #grid .slot,#chestGrid .slot,#chestInv .slot{width:min(8.7vw,42px);height:min(8.7vw,42px)}
+ #recipes{width:min(38vw,260px);max-height:55dvh}
+ #recipes button{font-size:10px;padding:4px}
+ #craftGrid{grid-template-columns:repeat(var(--cols),min(7.5vw,36px))}
+ #craftGrid .slot,#craftResult{width:min(7.5vw,36px);height:min(7.5vw,36px)}
+}
+@media (orientation:landscape) and (pointer:coarse){
+ #movePad{width:112px;height:112px;bottom:14px}
+ #touchActions{transform:scale(.82);transform-origin:bottom right;bottom:8px}
+ #bars{bottom:48px}
+ #hot .slot{width:34px;height:34px}
+}
+
+</style>
 </head>
 <body>
 <canvas id="gl"></canvas><canvas id="fx"></canvas>
 <div id="hud" class="hidden">
  <div id="hurt"></div><div id="cross"></div>
+ <div id="touchControls" aria-label="Touch-Steuerung">
+  <div id="movePad" aria-label="Bewegen"><div class="pad-ring"></div><div id="moveStick"></div><span class="pad-label">MOVE</span></div>
+  <div id="lookPad" aria-label="Kamera bewegen"></div>
+  <div id="touchActions">
+   <button id="touchJump" class="touch-btn jump" aria-label="Springen">↑</button>
+   <button id="touchAttack" class="touch-btn attack" aria-label="Angreifen">⚔</button>
+   <button id="touchPlace" class="touch-btn place" aria-label="Block platzieren">▣</button>
+   <button id="touchUse" class="touch-btn use" aria-label="Interagieren">F</button>
+   <button id="touchInv" class="touch-btn inv" aria-label="Inventar">INV</button>
+   <button id="touchSprint" class="touch-btn sprint" aria-label="Sprint umschalten">RUN</button>
+   <button id="touchHotPrev" class="touch-btn hotprev" aria-label="Vorheriger Gegenstand">‹</button>
+   <button id="touchHotNext" class="touch-btn hotnext" aria-label="Nächster Gegenstand">›</button>
+  </div>
+ </div>
  <div id="info"></div><canvas id="mini" width="96" height="96"></canvas><div id="compass"></div>
  <div id="bars">
   <div class="bar hp"><i style="background:#d33"></i><span></span></div>
