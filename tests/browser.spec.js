@@ -141,3 +141,26 @@ test('World can be exported and imported as JSON', async ({ page }) => {
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
   await expect(page.locator('#toast')).toContainText('Welt erfolgreich importiert');
 });
+
+test('Multiplayer archive download contains the host room and player profiles', async ({ page }) => {
+  await startWorld(page);
+  await page.evaluate(() => {
+    window.VoxelCraftMultiplayer = {
+      role: 'host', room: 'ABCD2345', clientId: 'host-device',
+      publishProfile() {},
+      exportArchive: async () => ({ roomCode: 'ABCD2345', role: 'host', clientId: 'host-device',
+        players: [['host-device', { seed: 17, inv: [], p: { x: 0, y: 20, z: 0 } }],
+                  ['guest-device', { seed: 17, inv: [{ id: 102, n: 2 }], p: { x: 8, y: 20, z: 4 } }]] })
+    };
+  });
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#bExportMultiplayer').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^voxelcraft-multiplayer-.*\.json$/);
+  const fs = require('fs');
+  const payload = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+  expect(payload.format).toBe('VOXELCRAFT_MULTIPLAYER');
+  expect(payload.world.format).toBe('VOXELCRAFT_WORLD');
+  expect(payload.multiplayer.roomCode).toBe('ABCD2345');
+  expect(payload.multiplayer.players.map(row => row[0])).toContain('guest-device');
+});
