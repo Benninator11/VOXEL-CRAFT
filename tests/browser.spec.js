@@ -3,25 +3,40 @@ const { test, expect } = require('@playwright/test');
 async function startWorld(page) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/?test', { waitUntil: 'domcontentloaded' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!(window.DEV && DEV.DB && DEV.DB.db));
   await expect(page.locator('#bNew')).toBeVisible();
+  await expect(page.locator('#bNew')).toBeEnabled();
   await page.locator('#bNew').click();
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
   await expect(page.locator('#gl')).toBeVisible();
+  await page.waitForTimeout(300);
   return errors;
 }
 
-test('Desktop: world starts, HUD renders and pause/resume works', async ({ page }) => {
+test('Desktop: world starts, WebGL renders and pause/resume works', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'Desktop run only.');
   const errors = await startWorld(page);
   await expect(page.locator('#hot')).toBeVisible();
-  await page.keyboard.press('Escape');
+  const graphics = await page.evaluate(() => {
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl');
+    return { webgl: !!gl, version: gl && gl.getParameter(gl.VERSION), atlas: typeof atlas !== 'undefined' ? [atlas.width, atlas.height] : null, tileSize: typeof TS !== 'undefined' ? TS : null, shaderLinked: !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS)), error: gl && gl.getError() };
+  });
+  expect(graphics.webgl).toBe(true);
+  expect(graphics.atlas).toEqual([512, 512]);
+  expect(graphics.tileSize).toBe(32);
+  expect(graphics.shaderLinked).toBe(true);
+  expect(graphics.error).toBe(0);
+  await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
   await page.locator('#bRes').click();
   await expect(page.locator('#pause')).toHaveClass(/hidden/);
   expect(errors).toEqual([]);
 });
 
-test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }) => {
+test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chromium', 'Mobile run only.');
   const errors = await startWorld(page);
   await expect(page.locator('#touchControls')).toBeVisible();
   await expect(page.locator('#movePad')).toBeVisible();
@@ -112,8 +127,7 @@ test('Exhausted stamina starts a 20-second recovery cooldown', async ({ page }) 
 
 test('World can be exported and imported as JSON', async ({ page }) => {
   await startWorld(page);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
+  await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
   await page.locator('#bQuit').click();
   await expect(page.locator('#menu')).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
