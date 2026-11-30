@@ -64,3 +64,41 @@ test('PeerJS guest: resolve room code, open data channel and send hello', async 
   expect(result.hello).toBe(true);
   expect(result.guestPeer).toBe('fake-guest-1234');
 });
+
+test('PeerJS cloud: two local peers establish a real WebRTC data channel', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'Live PeerJS integration runs once on desktop Chromium.');
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    if (typeof Peer === 'undefined') return { ok: false, error: 'PeerJS library missing from page' };
+    return await new Promise(resolve => {
+      const host = new Peer({ debug: 1 });
+      let guest = null, finished = false, timer = null;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        try { if (guest) guest.destroy(); } catch (_) {}
+        try { host.destroy(); } catch (_) {}
+        resolve(error ? { ok: false, error } : { ok: true });
+      };
+      timer = setTimeout(() => finish('timeout: no real PeerJS data channel within 25 seconds'), 25000);
+      host.on('error', error => finish('host: ' + (error.type || error.message || 'unknown')));
+      host.on('connection', conn => {
+        conn.on('data', packet => {
+          if (packet && packet.kind === 'voxelcraft-peer-smoke' && packet.nonce === 'roundtrip') finish(null);
+        });
+        conn.on('error', error => finish('host data channel: ' + (error.type || error.message || 'unknown')));
+      });
+      host.on('open', id => {
+        guest = new Peer({ debug: 1 });
+        guest.on('error', error => finish('guest: ' + (error.type || error.message || 'unknown')));
+        guest.on('open', () => {
+          const conn = guest.connect(id, { reliable: true });
+          conn.on('open', () => conn.send({ kind: 'voxelcraft-peer-smoke', nonce: 'roundtrip' }));
+          conn.on('error', error => finish('guest data channel: ' + (error.type || error.message || 'unknown')));
+        });
+      });
+    });
+  });
+  expect(result.ok, result.error || 'PeerJS real data channel should connect').toBe(true);
+});
