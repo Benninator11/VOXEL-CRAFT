@@ -1082,6 +1082,8 @@ if (TOUCH_DEVICE) {
   hold('touchAttack',()=>mouseL=true,()=>mouseL=false);
   hold('touchPlace',()=>mouseR=true,()=>mouseR=false);
   $('touchUse').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state==='play')interact();});
+  $('touchPause').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state==='play')pause();});
+  $('touchMap').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state==='play')openMap();});
   $('touchInv').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state==='play')openInv();});
   $('touchSprint').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state!=='play')return;sprintToggle=!sprintToggle;keys.ControlLeft=sprintToggle;$('touchSprint').classList.toggle('pressed',sprintToggle);});
   const cycleHot=delta=>{hot=(hot+delta+9)%9;uiDirty=true;heldLabel();};
