@@ -339,7 +339,7 @@ const FACES = [
   { d: [0, 0, 1], v: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], s: 0.68 },
   { d: [0, 0, -1], v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], s: 0.68 },
 ];
-const AOV = [0.5, 0.68, 0.84, 1], ONE3 = [1, 1, 1];
+const AOV = [0.46, 0.66, 0.84, 1], ONE3 = [1, 1, 1];
 //            Ebene Wald Wüste Gebirge Tundra Taiga Dschungel Savanne Mesa Sumpf Ozean Strand Fluss
 const GTINT = [[1, 1, 1], [0.82, 0.98, 0.78], [1, 1, 1], [0.86, 1, 0.9], [0.8, 0.95, 0.95], [0.66, 0.9, 0.86], [0.62, 1.05, 0.5], [1.05, 1, 0.8], [1, 1, 0.8], [0.58, 0.72, 0.42], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
 const WTINT = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [0.9, 1, 1], [0.75, 0.88, 1], [0.8, 0.95, 1], [0.7, 1, 0.9], [1, 1, 1], [1, 1, 0.9], [0.55, 0.78, 0.6], [0.9, 1, 1.1], [1, 1, 1], [0.9, 1, 1.1]];
@@ -348,7 +348,7 @@ function faceUV(F, v, tile) {
   const ax = F.d[0] ? 0 : F.d[1] ? 1 : 2;
   let u, w;
   if (ax === 1) { u = v[0]; w = v[2]; } else { u = ax === 0 ? v[2] : v[0]; w = 1 - v[1]; }
-  return [((tile % 16) + 0.001 + u * 0.998) / 16, (Math.floor(tile / 16) + 0.001 + w * 0.998) / 16];
+  const inset = 0.5 / TS; return [((tile % 16) + inset + u * (1 - 2 * inset)) / 16, (Math.floor(tile / 16) + inset + w * (1 - 2 * inset)) / 16];
 }
 function faceVisible(b, nb) {
   if (nb === 0 || PLANT(nb)) return true;
@@ -418,22 +418,23 @@ const canvas = document.getElementById('gl');
 const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;varying vec3 vc;varying vec2 vt;varying float vd;
-void main(){gl_Position=m*vec4(p,1.);vc=c;vt=t;vd=length(p-cam);}`));
-gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vc;varying vec2 vt;varying float vd;uniform sampler2D tex;uniform vec3 fog;uniform float fn,ff,light,alpha;
-void main(){vec4 tc=texture2D(tex,vt);if(tc.a<0.5)discard;vec3 col=tc.rgb*vc*light;col=pow(max(col,vec3(0.0)),vec3(0.94));float lum=dot(col,vec3(0.299,0.587,0.114));col=mix(vec3(lum),col,1.10)*vec3(1.035,1.015,0.985);float f=clamp((vd-fn)/(ff-fn),0.,1.);gl_FragColor=vec4(mix(col,fog,f),alpha*tc.a);}`));
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;
+void main(){gl_Position=m*vec4(p,1.);vc=c;vt=t;vd=length(p-cam);vpos=mod(p,64.0);}`));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;uniform sampler2D tex;uniform vec3 fog;uniform float fn,ff,light,alpha,waterPass,time;
+float hash31(vec3 p){vec3 q=fract(p*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+void main(){vec2 uv=vt;if(waterPass>0.5){float a=sin(vpos.x*1.7+time*0.85)*cos(vpos.z*1.35-time*0.62);float b=cos(vpos.x*0.83-vpos.z*1.22+time*0.48);uv+=vec2(a,b)*0.00042;}vec4 tc=texture2D(tex,uv);if(tc.a<0.5)discard;vec3 col=tc.rgb*vc*light;float macro=hash31(floor(vpos*2.0)+vec3(17.0,31.0,11.0))-0.5;float grain=hash31(floor(vpos*14.0)+vec3(3.0,7.0,19.0))-0.5;col*=1.0+macro*0.065+grain*0.045;float day=clamp((light-0.3)/0.7,0.0,1.0);vec3 warmth=mix(vec3(0.78,0.86,1.08),vec3(1.045,1.02,0.965),day);col*=warmth;if(waterPass>0.5){float glint=0.5+0.5*sin(vpos.x*2.1+vpos.z*1.7+time*1.4);col=mix(col,vec3(0.42,0.64,0.78)+col*0.32,0.2+glint*0.1);}col=pow(max(col,vec3(0.0)),vec3(0.96));float lum=dot(col,vec3(0.299,0.587,0.114));col=mix(vec3(lum),col,1.12);col=col/(vec3(1.0)+max(col-vec3(0.85),vec3(0.0))*0.16);float f=clamp((vd-fn)/(ff-fn),0.0,1.0);f=f*f*(3.0-2.0*f);gl_FragColor=vec4(mix(col,fog,f),alpha*tc.a);}`));
 gl.linkProgram(prog);
 if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
 gl.useProgram(prog);
 const A = { p: gl.getAttribLocation(prog, 'p'), t: gl.getAttribLocation(prog, 't'), c: gl.getAttribLocation(prog, 'c') };
-const U = {}; for (const n of ['m', 'cam', 'fog', 'fn', 'ff', 'light', 'alpha', 'tex']) U[n] = gl.getUniformLocation(prog, n);
+const U = {}; for (const n of ['m', 'cam', 'fog', 'fn', 'ff', 'light', 'alpha', 'tex', 'waterPass', 'time']) U[n] = gl.getUniformLocation(prog, n);
 gl.enableVertexAttribArray(A.p); gl.enableVertexAttribArray(A.t); gl.enableVertexAttribArray(A.c);
 gl.enable(gl.DEPTH_TEST);
 const atlasTex = gl.createTexture();
 gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 gl.uniform1i(U.tex, 0);
