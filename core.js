@@ -361,7 +361,7 @@ const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;varying vec3 vc;varying vec2 vt;varying float vd;
 void main(){gl_Position=m*vec4(p,1.);vc=c;vt=t;vd=length(p-cam);}`));
 gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vc;varying vec2 vt;varying float vd;uniform sampler2D tex;uniform vec3 fog;uniform float fn,ff,light,alpha;
-void main(){vec4 tc=texture2D(tex,vt);if(tc.a<0.5)discard;vec3 col=tc.rgb*vc*light;float f=clamp((vd-fn)/(ff-fn),0.,1.);gl_FragColor=vec4(mix(col,fog,f),alpha*tc.a);}`));
+void main(){vec4 tc=texture2D(tex,vt);if(tc.a<0.5)discard;vec3 col=tc.rgb*vc*light;col=pow(max(col,vec3(0.0)),vec3(0.94));float lum=dot(col,vec3(0.299,0.587,0.114));col=mix(vec3(lum),col,1.10)*vec3(1.035,1.015,0.985);float f=clamp((vd-fn)/(ff-fn),0.,1.);gl_FragColor=vec4(mix(col,fog,f),alpha*tc.a);}`));
 gl.linkProgram(prog);
 if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
 gl.useProgram(prog);
