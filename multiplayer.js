@@ -7,7 +7,7 @@
   const links = new Map();
   const remotes = new Map();
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
-  let pendingTimer = null, hostAttempts = 0;
+  let pendingTimer = null, hostAttempts = 0, worldReceived = false;
 
   const say = (message) => {
     const status = $('mpStatus');
@@ -59,20 +59,38 @@
       ? 'Spieler: ' + [...remotes.keys()].map(x => x.replace(PREFIX, '')).join(', ')
       : '';
   }
-  function applyWorld(packet) {
-    if (role !== 'guest' || !packet || !packet.player) return;
+  async function applyWorld(packet) {
+    if (role !== 'guest' || !packet || !packet.player || worldReceived) return;
+    worldReceived = true;
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
-    chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear();
-    resetState();
-    SEED = packet.seed | 0;
-    G.seedStr = String(packet.seedStr || packet.seed);
-    for (const [key, edits] of packet.edits || []) allEdits.set(key, edits);
-    begin(true);
-    G.worldSpawn = packet.spawn || { x: packet.player.x, z: packet.player.z };
-    ensureAround(packet.player.x, packet.player.z);
-    Object.assign(P, packet.player);
-    P.px = P.x; P.py = P.y; P.pz = P.z;
-    say('Welt synchronisiert · Mehrspieler verbunden');
+    try {
+      const profile = window.VoxelCraftSave
+        ? await window.VoxelCraftSave.loadMultiplayerProfile(packet.seed)
+        : null;
+      if (role !== 'guest') return;
+      chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear();
+      resetState();
+      SEED = packet.seed | 0;
+      G.seedStr = String(packet.seedStr || packet.seed);
+      for (const [key, edits] of packet.edits || []) allEdits.set(key, edits);
+      begin(true);
+      G.worldSpawn = packet.spawn || { x: packet.player.x, z: packet.player.z };
+      ensureAround(packet.player.x, packet.player.z);
+      Object.assign(P, packet.player);
+      P.px = P.x; P.py = P.y; P.pz = P.z;
+      const restored = profile && window.VoxelCraftSave.restoreMultiplayerProfile(profile);
+      if (restored) {
+        ensureAround(P.x, P.z);
+        say('Welt verbunden · dein gespeicherter Spielerstand wurde geladen');
+      } else {
+        say('Welt synchronisiert · Mehrspieler verbunden');
+      }
+      sentWorld = true;
+    } catch (error) {
+      worldReceived = false;
+      console.error('[VoxelCraft Multiplayer] Welt konnte nicht geladen werden', error);
+      say('Welt-Synchronisierung fehlgeschlagen: ' + (error.message || 'unbekannter Fehler'));
+    }
   }
   function updateRemote(packet) {
     if (!packet.id || packet.id === localId() || !packet.p) return;
@@ -104,7 +122,7 @@
   function handle(conn, packet) {
     if (!packet || typeof packet !== 'object') return;
     if (packet.type === 'hello' && role === 'host') {
-      if (state === 'play') send(conn, snapshot());
+      if (state === 'play') { send(conn, snapshot()); sentWorld = true; }
       else send(conn, { type: 'waiting', message: 'Der Host startet die Welt. Bitte kurz warten.' });
       return;
     }
@@ -181,7 +199,7 @@
       peer = null;
       try { old.destroy(); } catch (_) {}
     }
-    role = null; room = ''; sentWorld = false; hostAttempts = 0;
+    role = null; room = ''; sentWorld = false; worldReceived = false; hostAttempts = 0;
   }
   function listenPeer(candidate, stage) {
     candidate.on('disconnected', () => {
