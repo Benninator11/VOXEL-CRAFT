@@ -268,12 +268,24 @@ async function loadGame() {
   return true;
 }
 
-async function exportWorldJSON() {
-  if (!DB.db) throw new Error('Lokaler Speicher ist nicht verfügbar');
-  if (state !== 'menu') {
-    const ok = await saveGame(false);
-    if (!ok) throw new Error('Spielstand konnte vor dem Export nicht gespeichert werden');
+async function loadMultiplayerProfiles() {
+  if (!DB.db) await DB.open();
+  try {
+    const record = await DB.get('mp-session-profiles');
+    return record ? await unpack(record) : [];
+  } catch (error) {
+    console.warn('Mehrspieler-Profile konnten nicht geladen werden:', error);
+    return [];
   }
+}
+async function storeMultiplayerProfiles(profiles) {
+  if (!DB.db) await DB.open();
+  const safe = Array.isArray(profiles) ? profiles.filter(row => Array.isArray(row) && typeof row[0] === 'string' && row[1] && typeof row[1] === 'object') : [];
+  await DB.put('mp-session-profiles', await pack(safe));
+  return safe.length;
+}
+async function buildWorldArchive() {
+  if (!DB.db) throw new Error('Lokaler Speicher ist nicht verfügbar');
   const meta = await unpack(await DB.get('meta'));
   if (!meta) throw new Error('Es wurde noch kein Spielstand gefunden');
   const chunksOut = [];
@@ -283,33 +295,85 @@ async function exportWorldJSON() {
   }
   const profileRecord = await DB.get('mp-player-profile');
   const profile = profileRecord ? await unpack(profileRecord) : null;
-  const payload = { format: 'VOXELCRAFT_WORLD', version: 1, exportedAt: new Date().toISOString(), seed: meta.seed, seedStr: meta.seedStr, meta, chunks: chunksOut, multiplayerProfile: profile };
-  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  return {
+    format: 'VOXELCRAFT_WORLD',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    seed: meta.seed,
+    seedStr: meta.seedStr,
+    meta,
+    chunks: chunksOut,
+    multiplayerProfile: profile
+  };
+}
+function downloadJsonFile(data, filename) {
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = 'voxelcraft-' + String(meta.seedStr || meta.seed || 'world').replace(/[^a-z0-9_-]/gi, '_') + '.json';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function exportWorldJSON() {
+  if (!DB.db) throw new Error('Lokaler Speicher ist nicht verfügbar');
+  if (state !== 'menu' && !await saveGame(false)) throw new Error('Spielstand konnte vor dem Export nicht gespeichert werden');
+  const archive = await buildWorldArchive();
+  const name = String(archive.seedStr || archive.seed || 'world').replace(/[^a-z0-9_-]/gi, '_');
+  downloadJsonFile(archive, 'voxelcraft-' + name + '.json');
   note('Welt als JSON exportiert');
+}
+async function exportMultiplayerJSON() {
+  if (!DB.db) throw new Error('Lokaler Speicher ist nicht verfügbar');
+  if (state !== 'menu' && !await saveGame(false)) throw new Error('Spielstand konnte vor dem Export nicht gespeichert werden');
+  const world = await buildWorldArchive();
+  const mp = window.VoxelCraftMultiplayer;
+  const storedProfiles = await loadMultiplayerProfiles();
+  const session = mp && typeof mp.exportArchive === 'function'
+    ? mp.exportArchive()
+    : { roomCode: null, role: null, clientId: null, players: [] };
+  const profileRows = new Map(storedProfiles);
+  for (const row of session.players || []) if (Array.isArray(row) && typeof row[0] === 'string') profileRows.set(row[0], row[1]);
+  if (session.clientId && world.multiplayerProfile) profileRows.set(session.clientId, world.multiplayerProfile);
+  const multiplayer = {
+    roomCode: session.roomCode || null,
+    exportedRole: session.role || null,
+    exportedAt: new Date().toISOString(),
+    clientId: session.clientId || null,
+    players: [...profileRows.entries()],
+    note: 'Die Datei enthält die Welt und lokale Spielerprofile. Eine aktive PeerJS-Verbindung wird nicht gespeichert; nach dem Import muss ein neuer Mehrspieler-Raum erstellt werden.'
+  };
+  const payload = { format: 'VOXELCRAFT_MULTIPLAYER', version: 1, exportedAt: new Date().toISOString(), world, multiplayer };
+  const name = String(world.seedStr || world.seed || 'world').replace(/[^a-z0-9_-]/gi, '_');
+  downloadJsonFile(payload, 'voxelcraft-multiplayer-' + name + '.json');
+  note('Mehrspieler-Welt mit Spielerprofilen exportiert');
 }
 async function importWorldJSON(file) {
   if (window.VoxelCraftMultiplayer) window.VoxelCraftMultiplayer.disconnect();
   if (!file || file.size > 50 * 1024 * 1024) throw new Error('Datei fehlt oder ist größer als 50 MB');
   const data = JSON.parse(await file.text());
-  if (!data || data.format !== 'VOXELCRAFT_WORLD' || data.version !== 1 || !data.meta || !Array.isArray(data.chunks)) throw new Error('Ungültige oder nicht unterstützte VoxelCraft-Weltdatei');
-  if (!Number.isInteger(data.meta.seed) || !Array.isArray(data.meta.inv) || !data.meta.p) throw new Error('Die Weltdatei ist unvollständig');
-  for (const row of data.chunks) {
+  const isMultiplayer = data && data.format === 'VOXELCRAFT_MULTIPLAYER' && data.version === 1;
+  const world = isMultiplayer ? data.world : data;
+  if (!world || world.format !== 'VOXELCRAFT_WORLD' || world.version !== 1 || !world.meta || !Array.isArray(world.chunks)) throw new Error('Ungültige oder nicht unterstützte VoxelCraft-Weltdatei');
+  if (!Number.isInteger(world.meta.seed) || !Array.isArray(world.meta.inv) || !world.meta.p) throw new Error('Die Weltdatei ist unvollständig');
+  for (const row of world.chunks) {
     if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[1] || typeof row[1] !== 'object') throw new Error('Ungültige Chunk-Daten');
   }
   await DB.clear();
-  await DB.put('meta', await pack(data.meta));
-  for (const [key, edits] of data.chunks) await DB.put('c:' + key, await pack(edits));
-  if (data.multiplayerProfile) await DB.put('mp-player-profile', await pack(data.multiplayerProfile));
+  await DB.put('meta', await pack(world.meta));
+  for (const [key, edits] of world.chunks) await DB.put('c:' + key, await pack(edits));
+  if (world.multiplayerProfile) await DB.put('mp-player-profile', await pack(world.multiplayerProfile));
+  if (isMultiplayer && data.multiplayer && Array.isArray(data.multiplayer.players)) {
+    await storeMultiplayerProfiles(data.multiplayer.players);
+  }
   chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
   if (!await loadGame()) throw new Error('Importierter Spielstand konnte nicht geladen werden');
   begin(false);
-  note('Welt erfolgreich importiert');
+  note(isMultiplayer ? 'Mehrspieler-Welt importiert · du kannst jetzt einen neuen Raum erstellen' : 'Welt erfolgreich importiert');
 }
 $('bExportWorld').addEventListener('click', async () => {
   try { await exportWorldJSON(); } catch (error) { console.error(error); note('Export fehlgeschlagen: ' + error.message, 5000); }
+});
+$('bExportMultiplayer').addEventListener('click', async () => {
+  try { await exportMultiplayerJSON(); } catch (error) { console.error(error); note('Mehrspieler-Export fehlgeschlagen: ' + error.message, 5000); }
 });
 $('bImportWorld').addEventListener('click', () => $('worldImportFile').click());
 $('worldImportFile').addEventListener('change', async (e) => {
@@ -319,7 +383,6 @@ $('worldImportFile').addEventListener('change', async (e) => {
   e.target.value = '';
 });
 
-// ---------- Physik (gemeinsam für Spieler und Mobs) ----------
 function collides(x, y, z, w, h) {
   const hw = w / 2;
   for (let by = Math.floor(y); by <= Math.floor(y + h - 1e-4); by++)
@@ -1314,7 +1377,7 @@ requestAnimationFrame(frame);
 
 // Dev-Konsole
 window.DEV = { P, G, W, inv, mobs: () => mobs, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
-window.VoxelCraftSave = { loadMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile };
+window.VoxelCraftSave = { loadMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
   if (c === 'time') G.t = +a[0]; else if (c === 'tp') { P.x = +a[0]; P.y = +a[1]; P.z = +a[2]; } else if (c === 'give') addItem(+a[0], +(a[1] || 1));
