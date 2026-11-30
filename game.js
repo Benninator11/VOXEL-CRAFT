@@ -101,6 +101,7 @@ let mobs = [], ents = [], parts = [], fuses = [], brk = null, craftBusy = false;
 const chestData = new Map(), craftGrid = new Array(9).fill(null);
 let activeChestKey = null;
 const keys = {};
+let touchAxisX = 0, touchAxisY = 0;
 let mouseL = false, mouseR = false;
 
 const sunH = () => Math.sin(G.t * Math.PI * 2);
@@ -579,7 +580,7 @@ function step(dt) {
   P.px = P.x; P.py = P.y; P.pz = P.z;
   P.atk -= dt; P.inv -= dt; P.swing = Math.max(0, P.swing - dt * 4);
   const f = [-Math.sin(P.yaw), -Math.cos(P.yaw)], r = [Math.cos(P.yaw), -Math.sin(P.yaw)];
-  const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), iz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const ix = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touchAxisX, -1, 1), iz = clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touchAxisY, -1, 1);
   let wx = f[0] * iz + r[0] * ix, wz = f[1] * iz + r[1] * ix; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   const sneak = keys.ShiftLeft || keys.ShiftRight, moving = l > 0;
   P.sprint = !sneak && iz > 0 && P.stam > 0 && (P.sprintKey || keys.ControlLeft);
@@ -731,7 +732,9 @@ function drawMob(dyn, m) {
 }
 const blockTint = (id) => (BLOCKS[id] ? BLOCKS[id].c : [1, 1, 1]);
 function render(alpha) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.25), w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
+  const pixelRatio = window.devicePixelRatio || 1;
+  const mobile = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
+  const dpr = Math.min(pixelRatio, mobile ? 1.15 : 1.5), w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; fx.width = innerWidth; fx.height = innerHeight; }
   const menu = state === 'menu', k = dayK();
   let sky = mix([0.02, 0.03, 0.09], [0.5, 0.74, 0.96], k), light = 0.3 + 0.7 * k;
@@ -1057,7 +1060,7 @@ if (TOUCH_DEVICE) {
   const pad = $('movePad'), stick = $('moveStick'), look = $('lookPad');
   let moveId = null, lookId = null, moveRect = null, lookX = 0, lookY = 0, moveX = 0, moveY = 0, sprintToggle = false;
   const resetMove = () => {
-    moveId = null; moveX = moveY = 0;
+    moveId = null; moveX = moveY = 0; touchAxisX = touchAxisY = 0;
     for (const k of ['KeyW','KeyA','KeyS','KeyD']) keys[k] = false;
     stick.style.transform = 'translate(0px,0px)';
   };
@@ -1066,15 +1069,17 @@ if (TOUCH_DEVICE) {
     const len=Math.hypot(dx,dy), scale=len>max?max/len:1, sx=dx*scale, sy=dy*scale;
     moveX=sx/max; moveY=sy/max;
     stick.style.transform='translate('+sx+'px,'+sy+'px)';
-    keys.KeyW=moveY < -0.22; keys.KeyS=moveY > 0.22;
-    keys.KeyA=moveX < -0.22; keys.KeyD=moveX > 0.22;
+    const dead=0.12, magnitude=Math.hypot(moveX,moveY);
+    const strength=magnitude<=dead?0:(magnitude-dead)/(1-dead);
+    const scale=magnitude>0?strength/magnitude:0;
+    touchAxisX=moveX*scale; touchAxisY=-moveY*scale;
   };
   pad.addEventListener('pointerdown',e=>{if(state!=='play')return;e.preventDefault();moveId=e.pointerId;pad.setPointerCapture(moveId);const r=pad.getBoundingClientRect();moveRect={cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*0.34};applyMove(e.clientX,e.clientY);});
   pad.addEventListener('pointermove',e=>{if(e.pointerId===moveId){e.preventDefault();applyMove(e.clientX,e.clientY);}});
   const stopMove=e=>{if(e.pointerId===moveId)resetMove();};
   pad.addEventListener('pointerup',stopMove);pad.addEventListener('pointercancel',stopMove);pad.addEventListener('lostpointercapture',resetMove);
   look.addEventListener('pointerdown',e=>{if(state!=='play'||lookId!==null)return;e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(lookId);});
-  look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||state!=='play')return;e.preventDefault();const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;P.yaw-=dx*0.0065*settings.sens;P.pitch=clamp(P.pitch-dy*0.0065*settings.sens,-1.52,1.52);});
+  look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||state!=='play')return;e.preventDefault();const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;P.yaw-=dx*0.0048*settings.sens;P.pitch=clamp(P.pitch-dy*0.0048*settings.sens,-1.52,1.52);});
   const stopLook=e=>{if(e.pointerId===lookId)lookId=null;};
   look.addEventListener('pointerup',stopLook);look.addEventListener('pointercancel',stopLook);look.addEventListener('lostpointercapture',()=>{lookId=null;});
   const hold=(id,down,up)=>{const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state!=='play')return;el.classList.add('pressed');down();try{el.setPointerCapture(e.pointerId);}catch(_){} });const release=e=>{el.classList.remove('pressed');up();};el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);};
@@ -1090,6 +1095,7 @@ if (TOUCH_DEVICE) {
   $('touchHotPrev').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cycleHot(-1);});
   $('touchHotNext').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cycleHot(1);});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){resetMove();keys.Space=false;mouseL=mouseR=false;keys.ControlLeft=false;sprintToggle=false;}});
+  window.addEventListener('blur',()=>{resetMove();keys.Space=false;mouseL=mouseR=false;keys.ControlLeft=false;sprintToggle=false;});
 }
 
 canvas.addEventListener('click', () => { if (state === 'play' && !TEST && !TOUCH_DEVICE && document.pointerLockElement !== canvas) lock(); });
