@@ -132,6 +132,25 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 }
 
 
+
+/* Mobile input polish: larger hit areas and clearer feedback */
+@media (pointer:coarse){
+ #movePad{touch-action:none;-webkit-tap-highlight-color:transparent}
+ #lookPad{touch-action:none}
+ .touch-btn{min-width:48px;min-height:48px;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(5px)}
+ .touch-btn.use{width:48px;height:48px}
+ .touch-btn.inv{width:46px;height:46px;font-size:11px!important}
+ .touch-btn.sprint{width:48px;height:48px}
+ .touch-btn.hotprev,.touch-btn.hotnext{width:42px;height:42px}
+ #touchActions{filter:drop-shadow(0 3px 8px #0005)}
+}
+@media (orientation:portrait) and (pointer:coarse) and (max-width:430px){
+ #movePad{width:clamp(108px,31vw,136px);height:clamp(108px,31vw,136px)}
+ #touchActions{transform:scale(.88);transform-origin:bottom right;right:max(8px,env(safe-area-inset-right))}
+ #mini{width:76px;height:76px}
+ #compass{top:86px;width:78px}
+}
+
 .mobile-screen-close{display:none!important}
 @media (pointer:coarse),(max-width:760px){
  .mobile-screen-close{display:block!important;position:fixed!important;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:30;min-width:0!important;width:auto;padding:10px 14px!important;font-size:12px!important}
