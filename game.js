@@ -404,7 +404,7 @@ function updateMobs(dt) {
     if (face !== null) m.yaw += wrapA(face - m.yaw) * Math.min(1, dt * 9);
     const inW = getB(Math.floor(m.x), Math.floor(m.y + 0.3), Math.floor(m.z)) === 5;
     if (m.hurt <= 0) { m.vx += (wx * spd - m.vx) * Math.min(1, dt * 8); m.vz += (wz * spd - m.vz) * Math.min(1, dt * 8); }
-    m.vy -= (inW ? 6 : 28) * dt; if (inW && m.vy < -2) m.vy = -2; if (m.vy < -40) m.vy = -40;
+    if (m.type === 'bat') { const targetY = Math.max(2, P.y + 2.5 + Math.sin(G.t * 5 + m.x) * 1.2); m.vy = clamp((targetY - m.y) * 2, -4, 4); } else { m.vy -= (inW ? 6 : 28) * dt; if (inW && m.vy < -2) m.vy = -2; if (m.vy < -40) m.vy = -40; }
     moveBody(m, def.w, def.h, dt);
     m.walk += Math.hypot(m.vx, m.vz) * dt * 3;
     if (m.hitH && (m.og || inW) && (wx || wz) && spd > 0) m.vy = inW ? 4 : 8;
