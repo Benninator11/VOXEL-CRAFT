@@ -648,12 +648,19 @@ function updateMobs(dt) {
 // ---------- Welt-Interaktion ----------
 const TOOL_GROUPS = { axe: [6, 8, 14, 25, 31], shovel: [2, 4, 18, 20, 21, 22, 29, 30], pick: [3, 9, 10, 11, 15, 17, 19] };
 function requiredTool(b) { return Object.keys(TOOL_GROUPS).find((kind) => TOOL_GROUPS[kind].includes(b)) || null; }
+function toolMatchesBlock(b) {
+  const kind = requiredTool(b), s = kind && heldTool(kind);
+  if (!s) return false;
+  // Eisenerz lässt sich mit einer Holzspitzhacke nur langsam abbauen.
+  return b !== 10 || (ITEMS[s.id].r || 0) >= 1;
+}
 function toolMult(b) {
-  const kind = requiredTool(b), s = kind && heldTool(kind), def = BLOCKS[b];
-  if (!s) return 1;
+  const kind = requiredTool(b), s = kind && heldTool(kind);
+  if (!s || !toolMatchesBlock(b)) return 1;
   return (ITEMS[s.id].pow / 3) * (s.e ? 1.5 : 1) * 1.6;
 }
-function toolCanHarvest(b) { const kind = requiredTool(b); if (!kind) return true; const s = heldTool(kind); if (!s) return false; return b !== 10 || (ITEMS[s.id].r || 0) >= 1; }
+// Ein Werkzeug beeinflusst ausschließlich die Abbaugeschwindigkeit, niemals den Drop.
+function toolCanHarvest(b) { return true; }
 function useTool(kind) {
   const s = heldTool(kind); if (!s) return;
   s.d--; uiDirty = true;
@@ -661,18 +668,17 @@ function useTool(kind) {
 }
 function breakBlock(h) {
   const b = h.b, def = BLOCKS[b], pick = heldTool('pick');
-  if (!toolCanHarvest(b)) { note(b === 10 ? 'Eisenerz: mindestens Steinspitzhacke nötig' : 'Dafür brauchst du das passende Werkzeug'); return; }
   let drop = b, n = 1;
-  if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = pick ? 100 : 0; else if (b === 10) drop = pick ? 10 : 0;
+  if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = 100; else if (b === 10) drop = 10;
   else if (b === 7) drop = rnd() < 0.12 + 0.08 * G.sk.luck ? 102 : 0; else if (b === 12 || b === 24 || b === 26 || b === 19) drop = 0; else if (b === 30) drop = 2;
-  if ((b === 9 || b === 10) && pick && rnd() < 0.1 * G.sk.luck) n = 2;
+  if ((b === 9 || b === 10) && pick && toolMatchesBlock(b) && rnd() < 0.1 * G.sk.luck) n = 2;
   if (b === 31) dropChestContents(h.x, h.y, h.z);
   setBlock(h.x, h.y, h.z, 0);
   if (drop) spawnItem(h.x + 0.5, h.y + 0.5, h.z + 0.5, drop, n, 0, 0);
   burst(h.x + 0.5, h.y + 0.5, h.z + 0.5, def.c, 18);
   sfx('break');
   const usedTool = requiredTool(b);
-  if (def.h >= 1 && usedTool && heldTool(usedTool)) useTool(usedTool);
+  if (def.h >= 1 && usedTool && toolMatchesBlock(b)) useTool(usedTool);
   if (++G.acts % 20 === 0) { G.sp++; note('Fertigkeitspunkt erhalten!'); }
   P.stam = Math.max(0, P.stam - 1.5);
 }
@@ -881,10 +887,10 @@ function step(dt) {
       const t = P.target;
       if (!brk || brk.x !== t.x || brk.y !== t.y || brk.z !== t.z) brk = { x: t.x, y: t.y, z: t.z, p: 0 };
       const hardness = BLOCKS[t.b].h, required = requiredTool(t.b), correct = toolCanHarvest(t.b), tool = required && heldTool(required);
-      const spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1) * (required && !tool ? 0.16 : 1);
+      const spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1) * (required && !toolMatchesBlock(t.b) ? 0.16 : 1);
       brk.p += (dt * spdm) / (hardness * 0.8); brk.cannotHarvest = !correct; P.swing = Math.max(P.swing, 0.6);
       brk.snd = (brk.snd || 0) - dt; if (brk.snd <= 0) { brk.snd = 0.2; burst(t.x + 0.5 + t.nx * 0.5, t.y + 0.5 + t.ny * 0.5, t.z + 0.5 + t.nz * 0.5, blockTint(t.b), 3); noiseBurst(0.05, 0.25, 700); }
-      if (brk.p >= 1) { if (brk.cannotHarvest) { note(t.b === 10 ? 'Eisenerz: Steinspitzhacke erforderlich' : 'Werkzeug erforderlich – kein Material erhalten'); } else breakBlock(t); brk = null; }
+      if (brk.p >= 1) { breakBlock(t); brk = null; }
     }
   } else { if (mouseL) attack(); brk = null; }
   if (mouseR && P.rcd <= 0) { P.rcd = 0.22; if (!eat()) placeBlock(); }
@@ -1574,7 +1580,7 @@ requestAnimationFrame(frame);
 })();
 
 // Dev-Konsole
-window.DEV = { P, G, W, inv, ITEMS, BLOCKS, mobs: () => mobs, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
+window.DEV = { P, G, W, inv, ITEMS, BLOCKS, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
 window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
