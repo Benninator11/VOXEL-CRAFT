@@ -217,3 +217,29 @@ test('Guest connected in host menu receives world after host starts it', async (
   const sentAfterAck = await page.evaluate(() => window.__worldTestConnection.sent.filter(packet => packet.type === 'world').length);
   expect(sentAfterAck).toBe(sentBeforeAck);
 });
+
+test('Player actions are relayed and animate the remote player', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?test=1');
+  await page.waitForFunction(() => window.VoxelCraftMultiplayer);
+  await page.evaluate(() => {
+    const peer = window.__mpPeers[0];
+    const conn = { peer: 'voxelcraft-remote', open: true, handlers: {}, sent: [],
+      on(name, fn) { this.handlers[name] = fn; },
+      send(packet) { this.sent.push(packet); } };
+    peer.emit('connection', conn);
+    conn.handlers.open();
+    conn.handlers.data({ type: 'player', id: 'voxelcraft-remote', p: { x: 2, y: 30, z: 3, yaw: 0.5, walk: 4.3, sprinting: true } });
+    conn.handlers.data({ type: 'action', id: 'voxelcraft-remote', action: 'eat' });
+  });
+  const result = await page.evaluate(() => {
+    const remote = window.DEV.mobs().find(m => m.remotePeer === 'voxelcraft-remote');
+    return { remote: !!remote, player: !!remote?.remotePlayer, action: remote?.action, timer: remote?.actionTimer, sprinting: remote?.sprinting };
+  });
+  expect(result.remote).toBe(true);
+  expect(result.player).toBe(true);
+  expect(result.action).toBe('eat');
+  expect(result.timer).toBeGreaterThan(0);
+  expect(result.sprinting).toBe(true);
+});
