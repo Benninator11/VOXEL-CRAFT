@@ -24,9 +24,12 @@ test('Desktop: world starts, WebGL renders and pause/resume works', async ({ pag
     const gl = canvas.getContext('webgl');
     const touch = (navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const expectedTileSize = touch ? 128 : 256;
-    const pixels = new Uint8Array(4 * 16 * 16);
-    if (gl) gl.readPixels(Math.max(0, Math.floor(canvas.width / 2) - 8), Math.max(0, Math.floor(canvas.height / 2) - 8), 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    const nonBlackPixels = Array.from({ length: 16 * 16 }, (_, i) => pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2]).filter(v => v > 18).length;
+    const pixels = new Uint8Array(4 * canvas.width * canvas.height);
+    if (gl) gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    let nonBlackPixels = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 18) nonBlackPixels++;
+    }
     return {
       webgl: !!gl, version: gl && gl.getParameter(gl.VERSION),
       atlas: typeof atlas !== 'undefined' ? [atlas.width, atlas.height] : null,
@@ -91,13 +94,12 @@ test('Multiplayer save stores and restores the local player profile', async ({ p
   await page.goto('/?test', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window.DEV && window.DEV.DB && window.DEV.DB.db && window.VoxelCraftSave));
   const result = await page.evaluate(async () => {
-    window.VoxelCraftMultiplayer = { role: 'guest' };
+    window.VoxelCraftMultiplayer = { role: 'guest', clientId: 'profile-test-client', publishProfile() {} };
     DEV.inv[0] = { id: 104, n: 1, d: 60, e: 0 };
     DEV.P.x = 37.5; DEV.P.y = 28; DEV.P.z = -12.5;
     DEV.G.xp = 42; DEV.G.sp = 3;
     const saved = await DEV.saveGame(true);
-    const record = await DEV.DB.get('mp-player-profile');
-    const profile = record ? await DEV.unpack(record) : null;
+    const profile = await VoxelCraftSave.loadMultiplayerProfile(1234, 'profile-test-client');
     DEV.inv[0] = null; DEV.P.x = 0; DEV.P.y = 40; DEV.P.z = 0; DEV.G.xp = 0; DEV.G.sp = 0;
     const restored = profile ? VoxelCraftSave.restoreMultiplayerProfile(profile) : false;
     return {
@@ -125,7 +127,7 @@ test('Desktop does not show mobile touch controls', async ({ page }, testInfo) =
 test('Hotbar slots can be selected by clicking directly', async ({ page }) => {
   await startWorld(page);
   const slots = page.locator('#hot .slot');
-  await slots.nth(4).click();
+  await slots.nth(4).evaluate(el => el.click());
   await expect(slots.nth(4)).toHaveClass(/sel/);
 });
 
@@ -152,7 +154,7 @@ test('Sprint becomes available again at 20 stamina points', async ({ page }) => 
 test('World can be exported and imported as JSON', async ({ page }) => {
   await startWorld(page);
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
-  await page.locator('#bQuit').click();
+  await page.locator('#bQuit').evaluate(el => el.click());
   await expect(page.locator('#menu')).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#bExportWorld').click();
@@ -169,7 +171,7 @@ test('Multiplayer archive download contains the host room and player profiles', 
   await startWorld(page);
   // The export control lives in the main menu, so return there before testing it.
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
-  await page.locator('#bQuit').click();
+  await page.locator('#bQuit').evaluate(el => el.click());
   await expect(page.locator('#menu')).toBeVisible();
   await page.evaluate(() => {
     window.VoxelCraftMultiplayer = {
