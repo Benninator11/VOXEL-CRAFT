@@ -227,7 +227,7 @@ test('Guest connected in host menu receives world after host starts it', async (
 test('Player actions are relayed and animate the remote player', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
-  await page.goto('/?test=1');
+  await page.goto('/');
   await page.locator('#mpHost').click();
   await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
   await page.evaluate(() => {
@@ -258,7 +258,7 @@ test('Player actions are relayed and animate the remote player', async ({ page }
 test('A nearby player hit damages the receiving player', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
-  await page.goto('/?test=1');
+  await page.goto('/');
   await page.locator('#mpHost').click();
   await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
   const result = await page.evaluate(() => {
@@ -334,7 +334,9 @@ test('Multiplayer profiles are isolated by player ID', async ({ page }) => {
 test('Multiplayer rejects invalid remote positions and exposes player limit', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
-  await page.goto('/?test=1');
+  await page.goto('/');
+  await page.locator('#mpHost').click();
+  await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
   await page.waitForFunction(() => window.VoxelCraftMultiplayer && window.DEV);
   const result = await page.evaluate(() => {
     const peer = window.__mpPeers[0], handlers = {};
