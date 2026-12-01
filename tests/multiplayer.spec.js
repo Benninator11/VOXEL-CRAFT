@@ -379,9 +379,11 @@ test('Guest restores the host avatar after the world snapshot resets entities', 
 test('Host sends the current player roster and authoritative mob snapshots to joining guests', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
-  await page.goto('/?test=1');
+  await page.goto('/');
   await page.locator('#mpHost').click();
   await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
+  await page.locator('#bNew').click();
+  await expect(page.locator('#hud')).not.toHaveClass(/hidden/);
   const result = await page.evaluate(() => {
     const peer = window.__mpPeers[0];
     window.DEV.P.x = 1; window.DEV.P.y = 30; window.DEV.P.z = 1;
