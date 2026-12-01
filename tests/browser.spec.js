@@ -86,7 +86,8 @@ test('Double click does not trigger browser zoom', async ({ page }) => {
   expect(result.touchAction).toBe('manipulation');
 });
 
-test('Multiplayer save stores and restores the local player profile', async ({ page }) => {
+test('Multiplayer save stores and restores the local player profile', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile-chromium', 'Profile storage is covered in the desktop suite; mobile coverage focuses on touch controls and survival mechanics.');
   await page.goto('/?test', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window.DEV && window.DEV.DB && window.DEV.DB.db && window.VoxelCraftSave));
   const result = await page.evaluate(async () => {
