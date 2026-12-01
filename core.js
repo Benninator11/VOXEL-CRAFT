@@ -422,7 +422,7 @@ const canvas = document.getElementById('gl');
 const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;uniform float time;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, `precision mediump float;attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;uniform float time;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;
 float windHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 void main(){
  vec3 wp=p;
@@ -565,7 +565,8 @@ function pushWire(a, x0, y0, z0, x1, y1, z1, c) {
 // bei frühem requestAnimationFrame-Aufruf niemals in einer let-TDZ landen.
 var spiral = [], spiralR = -1;
 function buildSpiral(R) { spiral = []; for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dz * dz <= R * R + 1) spiral.push([dx, dz, dx * dx + dz * dz]); spiral.sort((a, b) => a[2] - b[2]); spiralR = R; }
-let lastUnload = 0;
+// var verhindert TDZ, falls der erste Streaming-Tick früh ausgelöst wird.
+var lastUnload = 0;
 function streamChunks(px, pz, rd, budgetMs) {
   if (spiralR !== rd + 1) buildSpiral(rd + 1);
   const pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), t0 = performance.now();
