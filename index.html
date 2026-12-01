@@ -206,8 +206,8 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
   width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;
   font-size:23px!important;border-width:2px!important
  }
- #touchActions .touch-btn.jump{right:234px!important;bottom:204px!important;font-size:32px!important}
- #touchActions .touch-btn.map{right:156px!important;left:auto!important;top:auto!important;bottom:204px!important;font-size:13px!important}
+ #touchActions .touch-btn.jump{right:0!important;bottom:204px!important;font-size:32px!important}
+ #touchActions .touch-btn.map{right:78px!important;left:auto!important;top:auto!important;bottom:204px!important;font-size:13px!important}
  #touchActions .touch-btn.attack{right:234px!important;bottom:116px!important}
  #touchActions .touch-btn.place{right:156px!important;bottom:116px!important}
  #touchActions .touch-btn.use{right:78px!important;bottom:116px!important;font-size:22px!important}
@@ -215,7 +215,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
  #touchActions .touch-btn.hotprev{right:156px!important;left:auto!important;bottom:18px!important;width:62px!important;height:62px!important;font-size:30px!important}
  #touchActions .touch-btn.hotnext{right:78px!important;left:auto!important;bottom:18px!important;width:62px!important;height:62px!important;font-size:30px!important}
  #touchControls>.touch-btn.pause{
-  position:absolute!important;left:max(16px,env(safe-area-inset-left))!important;top:max(16px,env(safe-area-inset-top))!important;
+  position:absolute!important;left:max(16px,env(safe-area-inset-left))!important;top:max(78px,calc(env(safe-area-inset-top) + 72px))!important;
   right:auto!important;bottom:auto!important;width:76px!important;height:76px!important;min-width:76px!important;min-height:76px!important;
   font-size:28px!important;z-index:20!important;background:linear-gradient(145deg,#687b5ddd,#243326ee)!important
  }
@@ -311,6 +311,6 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="core.js"></script>
 <script src="game.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
-<script src="multiplayer.js?v=26"></script>
+<script src="multiplayer.js?v=27"></script>
 </body>
 </html>
