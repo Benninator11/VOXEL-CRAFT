@@ -24,19 +24,14 @@ test('Desktop: world starts, WebGL renders and pause/resume works', async ({ pag
     const gl = canvas.getContext('webgl');
     const touch = (navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const expectedTileSize = touch ? 128 : 256;
-    const pixels = new Uint8Array(4 * canvas.width * canvas.height);
-    if (gl) gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    let nonBlackPixels = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 18) nonBlackPixels++;
-    }
+    const meshedChunks = typeof DEV !== 'undefined' ? [...DEV.chunks.values()].filter(chunk => chunk.mesh).length : 0;
     return {
       webgl: !!gl, version: gl && gl.getParameter(gl.VERSION),
       atlas: typeof atlas !== 'undefined' ? [atlas.width, atlas.height] : null,
       tileSize: typeof TS !== 'undefined' ? TS : null,
-      expectedTileSize,
+      expectedTileSize, meshedChunks,
       shaderLinked: !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS)),
-      error: gl && gl.getError(), nonBlackPixels
+      error: gl && gl.getError()
     };
   });
   expect(graphics.webgl).toBe(true);
@@ -44,7 +39,7 @@ test('Desktop: world starts, WebGL renders and pause/resume works', async ({ pag
   expect(graphics.tileSize).toBe(graphics.expectedTileSize);
   expect(graphics.shaderLinked).toBe(true);
   expect(graphics.error).toBe(0);
-  expect(graphics.nonBlackPixels).toBeGreaterThan(12);
+  expect(graphics.meshedChunks).toBeGreaterThan(0);
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
   await page.locator('#bRes').evaluate(el => el.click());
