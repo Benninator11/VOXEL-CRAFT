@@ -361,6 +361,7 @@
     });
   }
   function disconnect() {
+    role = null; room = ''; reconnectScheduled = false; netRetries = 0;
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     for (const conn of links.values()) try { conn.close(); } catch (_) {}
     links.clear(); worldAcks.clear(); lastWorldSend.clear(); pingSentAt.clear(); peerLatency.clear(); lastWorldStateAt = 0;
