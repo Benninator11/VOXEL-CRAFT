@@ -8,6 +8,9 @@
   const links = new Map();
   const remotes = new Map();
   const lastPvpHit = new Map();
+  const pingSentAt = new Map();
+  const peerLatency = new Map();
+  let lastPingSweep = 0;
   const worldAcks = new Set();
   const lastWorldSend = new Map();
   const WORLD_RESEND_MS = 1800;
@@ -220,6 +223,15 @@
   }
   function handle(conn, packet) {
     if (!packet || typeof packet !== 'object') return;
+    if (packet.type === 'ping') { send(conn, { type: 'pong', nonce: packet.nonce, sentAt: packet.sentAt }); return; }
+    if (packet.type === 'pong') {
+      const sentAt = pingSentAt.get(conn.peer);
+      if (Number.isFinite(sentAt) && packet.nonce === sentAt) {
+        peerLatency.set(conn.peer, Math.max(0, Date.now() - sentAt));
+        pingSentAt.delete(conn.peer);
+      }
+      return;
+    }
     if (packet.type === 'hello' && role === 'host') {
       rememberProfile(packet.clientId || conn.peer, packet.profile);
       worldAcks.delete(conn.peer);
@@ -281,17 +293,15 @@
       if (role === 'host') broadcast(packet, conn.peer);
       return;
     }
-    if (packet.type === 'block' && role === 'host') {
+    if (packet.type === 'block' && (role === 'host' || role === 'guest')) {
+      if (![packet.x, packet.y, packet.z, packet.id].every(Number.isFinite) ||
+          ![packet.x, packet.y, packet.z].every(Number.isInteger) ||
+          Math.abs(packet.x) > 1000000 || Math.abs(packet.y) > 1000000 || Math.abs(packet.z) > 1000000) return;
       remoteEdit = true;
       try { originalSetBlock(packet.x, packet.y, packet.z, packet.id, true); }
       finally { remoteEdit = false; }
-      broadcast(packet, conn.peer);
+      if (role === 'host') broadcast(packet, conn.peer);
       return;
-    }
-    if (packet.type === 'block' && role === 'guest') {
-      remoteEdit = true;
-      try { originalSetBlock(packet.x, packet.y, packet.z, packet.id, true); }
-      finally { remoteEdit = false; }
     }
   }
   function attach(conn) {
@@ -304,7 +314,7 @@
     const timeout = setTimeout(() => {
       if (opened || closed || conn.open) return;
       closed = true;
-      links.delete(id);
+      links.delete(id); peerLatency.delete(id); pingSentAt.delete(id);
       say('Zeitüberschreitung: Raum antwortet nicht. Host-Code und Netzwerk prüfen.');
       try { conn.close(); } catch (_) {}
     }, CONNECT_TIMEOUT);
@@ -322,7 +332,7 @@
     conn.on('close', () => {
       closed = true;
       clearTimeout(timeout);
-      links.delete(id); worldAcks.delete(id); lastWorldSend.delete(id);
+      links.delete(id); worldAcks.delete(id); lastWorldSend.delete(id); peerLatency.delete(id); pingSentAt.delete(id);
       removeRemote(id);
       if (role === 'guest') say('Verbindung zum Host getrennt.');
       else say('Spieler hat Verbindung getrennt.');
@@ -330,6 +340,8 @@
     conn.on('error', error => {
       closed = true;
       clearTimeout(timeout);
+      links.delete(id); worldAcks.delete(id); lastWorldSend.delete(id); peerLatency.delete(id); pingSentAt.delete(id);
+      removeRemote(id);
       console.warn('[VoxelCraft Multiplayer] Datenkanalfehler', error);
       say(errorMessage(error, 'Datenverbindung'));
     });
@@ -337,7 +349,7 @@
   function disconnect() {
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     for (const conn of links.values()) try { conn.close(); } catch (_) {}
-    links.clear(); worldAcks.clear(); lastWorldSend.clear(); lastWorldStateAt = 0;
+    links.clear(); worldAcks.clear(); lastWorldSend.clear(); pingSentAt.clear(); peerLatency.clear(); lastWorldStateAt = 0;
     for (const id of [...remotes.keys()]) removeRemote(id);
     if (peer) {
       const old = peer;
@@ -480,6 +492,15 @@
   setInterval(() => {
     if (!peer || !links.size) return;
     const now = Date.now();
+    // Regelmäßige RTT-Messung erkennt eingefrorene oder stark verzögerte Verbindungen.
+    if (now - lastPingSweep >= 3000) {
+      lastPingSweep = now;
+      for (const [id, conn] of links) {
+        const nonce = now;
+        pingSentAt.set(id, nonce);
+        send(conn, { type: 'ping', nonce, sentAt: now });
+      }
+    }
     if (role === 'host') {
       // Gäste dürfen vor dem Weltstart verbinden. Sobald der Host startet,
       // wird das Weltpaket wiederholt, bis der Gast den Empfang bestätigt.
@@ -532,6 +553,8 @@
     get role() { return role; },
     get room() { return room; },
     get connectedPlayers() { return links.size; },
+    get averageLatency() { const values = [...peerLatency.values()]; return values.length ? Math.round(values.reduce((a,b) => a+b, 0) / values.length) : null; },
+    get connectionDetails() { return [...links.keys()].map(id => ({ peer: id, latency: peerLatency.get(id) ?? null, open: !!links.get(id)?.open })); },
     get peerId() { return peer && peer.id; }
   };
   say('PeerJS-Client v22 bereit · Raumcodes 6–8 Zeichen');
