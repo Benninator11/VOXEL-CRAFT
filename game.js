@@ -1570,7 +1570,7 @@ requestAnimationFrame(frame);
 })();
 
 // Dev-Konsole
-window.DEV = { P, G, W, inv, mobs: () => mobs, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
+window.DEV = { P, G, W, inv, ITEMS, BLOCKS, mobs: () => mobs, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
 window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
