@@ -243,3 +243,30 @@ test('Player actions are relayed and animate the remote player', async ({ page }
   expect(result.timer).toBeGreaterThan(0);
   expect(result.sprinting).toBe(true);
 });
+
+
+test('A nearby player hit damages the receiving player', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?test=1');
+  await page.waitForFunction(() => window.VoxelCraftMultiplayer && window.DEV);
+  const result = await page.evaluate(() => {
+    const peer = window.__mpPeers[0];
+    const handlers = {};
+    const conn = { peer: 'voxelcraft-attacker', open: true,
+      on(event, fn) { (handlers[event] ||= []).push(fn); return this; },
+      emit(event, value) { for (const fn of handlers[event] || []) fn(value); },
+      send() {}, close() {} };
+    peer.emit('connection', conn);
+    conn.emit('open');
+    window.DEV.P.x = 0; window.DEV.P.y = 30; window.DEV.P.z = 0;
+    window.DEV.P.hp = 20; window.DEV.set('play');
+    conn.emit('data', { type: 'player', id: 'attacker-peer', clientId: 'attacker-client',
+      p: { x: 0, y: 30, z: -2, yaw: 0, pitch: 0, walk: 0 } });
+    conn.emit('data', { type: 'pvp-hit', id: 'attacker-peer', clientId: 'attacker-client',
+      target: window.VoxelCraftMultiplayer.clientId, at: Date.now() });
+    return { hp: window.DEV.P.hp, remoteClientId: window.DEV.mobs().find(m => m.remotePeer === 'attacker-peer')?.clientId };
+  });
+  expect(result.remoteClientId).toBe('attacker-client');
+  expect(result.hp).toBe(17);
+});
