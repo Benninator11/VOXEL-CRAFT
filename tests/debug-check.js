@@ -18,6 +18,11 @@ const files = {
 const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
+    ['sprint unlocks at 20 stamina instead of a 20-second timer', () => files.game.includes('P.stam >= 20') && !files.game.includes('P.stamCd = 20')],
+    ['stamina HUD shows recharge progress to 20', () => files.game.includes("'Aufladen ' + Math.ceil(P.stam) + '/20'")],
+    ['hotbar is enlarged on desktop and touch screens', () => files.html.includes('#hot .slot{width:58px;height:58px}') && files.html.includes('9.5vw,52px')],
+    ['chunk remeshing is limited per frame', () => files.core.includes('function remeshDirty(maxPerFrame = 1)')],
+    ['chunk streaming budget is reduced', () => files.game.includes("state === 'play' ? 3 : 1.5")],
     ['multiplayer.js parses', () => { new vm.Script(files.multi); return true; }],
     ['guest world transfer uses acknowledgements', () => files.multi.includes("packet.type === 'world-ack'") && files.multi.includes('worldApplied = true')],
     ['host retries world transfer until guest acknowledgement', () => files.multi.includes('WORLD_RESEND_MS = 1800') && files.multi.includes('worldAcks.has(conn.peer)')],
