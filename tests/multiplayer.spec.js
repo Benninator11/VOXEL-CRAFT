@@ -109,7 +109,7 @@ test('Legacy six-character room code remains joinable', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
   await page.goto('/');
-  await expect(page.locator('#mpStatus')).toContainText('PeerJS-Client v21');
+  await expect(page.locator('#mpStatus')).toContainText('PeerJS-Client v22');
   await page.locator('#mpRoom').fill('YA6EGC');
   await page.locator('#mpJoin').click();
   await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
