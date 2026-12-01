@@ -223,21 +223,36 @@ test('Water bottles fill from lakes, restore thirst and water entry triggers a s
   expect(result.emptyBottlesAfterDrink).toBeGreaterThan(0);
 });
 
-test('Mining time varies by block and iron ore needs at least a stone pickaxe', async ({ page }) => {
+test('Any tool can mine and drop blocks, while the right tool is faster', async ({ page }) => {
   await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.DEV);
   const result = await page.evaluate(() => {
     const d = window.DEV;
     d.inv.fill(null);
-    d.addItem(103, 1); d.setHot(0);
-    const woodCanMineIron = d.toolCanHarvest(10);
+    const noToolHarvest = d.toolCanHarvest(10);
+    const noToolSpeed = d.toolMult(10);
+    const p = d.P, x = Math.floor(p.x), y = Math.max(2, Math.floor(p.y + 3)), z = Math.floor(p.z);
+    d.setBlock(x, y, z, 9);
+    d.breakBlock({ x, y, z, b: 9 });
+    const coalDroppedWithoutTool = d.drops().some(e => e.id === 100);
+    d.inv[0] = { id: 103, n: 1, d: 60, e: 0 };
+    d.setHot(0);
+    const woodenPickMatchesIron = d.toolMatchesBlock(10);
+    const woodenPickSpeed = d.toolMult(10);
     d.inv[0] = { id: 113, n: 1, d: 130, e: 0 };
-    const stoneCanMineIron = d.toolCanHarvest(10);
-    return { woodCanMineIron, stoneCanMineIron, stoneHardness: d.BLOCKS[3].h,
-      ironHardness: d.BLOCKS[10].h, requiredForLogs: d.requiredTool(6), requiredForDirt: d.requiredTool(2) };
+    const stonePickMatchesIron = d.toolMatchesBlock(10);
+    const stonePickSpeed = d.toolMult(10);
+    return { noToolHarvest, noToolSpeed, coalDroppedWithoutTool, woodenPickMatchesIron,
+      woodenPickSpeed, stonePickMatchesIron, stonePickSpeed,
+      stoneHardness: d.BLOCKS[3].h, ironHardness: d.BLOCKS[10].h,
+      requiredForLogs: d.requiredTool(6), requiredForDirt: d.requiredTool(2) };
   });
-  expect(result.woodCanMineIron).toBe(false);
-  expect(result.stoneCanMineIron).toBe(true);
+  expect(result.noToolHarvest).toBe(true);
+  expect(result.coalDroppedWithoutTool).toBe(true);
+  expect(result.woodenPickMatchesIron).toBe(false);
+  expect(result.stonePickMatchesIron).toBe(true);
+  expect(result.stonePickSpeed).toBeGreaterThan(result.woodenPickSpeed);
+  expect(result.stonePickSpeed).toBeGreaterThan(result.noToolSpeed);
   expect(result.ironHardness).toBeGreaterThan(result.stoneHardness);
   expect(result.requiredForLogs).toBe('axe');
   expect(result.requiredForDirt).toBe('shovel');
