@@ -26,7 +26,7 @@ const checks = [
     ['multiplayer.js parses', () => { new vm.Script(files.multi); return true; }],
     ['guest acknowledges applied world snapshots', () => files.multi.includes("type: 'world-ack'") && files.multi.includes('worldApplied = true')],
     ['host resends world until guest acknowledgement', () => files.multi.includes('WORLD_RESEND_MS = 1800') && files.multi.includes('worldAcks.has(conn.peer)')],
-    ['host can transfer after starting from the menu', () => files.multi.includes("state !== 'menu' && G.worldSpawn") && files.multi.includes('starte „Neue Welt“')],
+    ['host can transfer after starting from the menu', () => files.multi.includes("state !== 'menu' && G.worldSpawn") && files.multi.includes('Bitte auf dem Host-Gerät „Neue Welt“')],
     ['core.js parses', () => { new vm.Script(files.core); return true; }],
     ['chunk spiral state is initialized without a TDZ', () => /var spiral = \[\], spiralR = -1/.test(files.core) && files.core.includes('function streamChunks')],
     ['stream unload timestamp is TDZ-safe', () => /var lastUnload = 0/.test(files.core)],
@@ -47,7 +47,7 @@ const checks = [
   [
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v21 bereit')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=21')],
-    ['service worker cache is v24', () => files.sw.includes('voxel-v29')],
+    ['service worker cache is v29', () => files.sw.includes('voxel-v29')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
