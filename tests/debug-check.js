@@ -27,7 +27,7 @@ const checks = [
     ['mobile touch dive is wired to the dive key', () => files.html.includes('id="touchDive"') && files.game.includes("hold('touchDive',()=>keys.ShiftLeft=true,()=>keys.ShiftLeft=false)")],
     ['empty and filled bottles have dedicated item icons', () => files.textures.includes('129: 92, 130: 93') && files.textures.includes('bottleIcon(92, false); bottleIcon(93, true);')],
     ['mobs have buoyant swimming movement', () => files.game.includes('const headW =') && files.game.includes('const swimTarget =')],
-    ['correct tools are faster but never required for drops', () => files.game.includes('function toolMatchesBlock(b)') && files.game.includes('function toolCanHarvest(b) { return true; }') && files.game.includes('axe: [6, 8, 14, 25, 31]') && files.game.includes('pick: [3, 9, 10, 11, 15, 17, 19]') && files.game.includes('toolMatchesBlock(t.b) ? 1 : 0.16') === false],
+    ['correct tools are faster but never required for drops', () => files.game.includes('function toolMatchesBlock(b)') && files.game.includes('function toolCanHarvest(b) { return true; }') && files.game.includes('axe: [6, 8, 14, 25, 31]') && files.game.includes('pick: [3, 9, 10, 11, 15, 17, 19]') && files.game.includes('!toolMatchesBlock(t.b) ? 0.16 : 1')],
     ['player combat sends validated PvP hit packets', () => files.game.includes("sendPlayerAction('pvp-hit', m.clientId || m.remotePeer)") && files.multi.includes("packet.type === 'pvp-hit'") && files.multi.includes('facing > 0.02')],
     ['sprint unlocks at 20 stamina instead of a 20-second timer', () => files.game.includes('P.stam >= 20') && !files.game.includes('P.stamCd = 20')],
     ['stamina HUD shows recharge progress to 20', () => files.game.includes("'Aufladen ' + Math.ceil(P.stam) + '/20'")],
