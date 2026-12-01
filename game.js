@@ -887,10 +887,10 @@ function step(dt) {
     else {
       const t = P.target;
       if (!brk || brk.x !== t.x || brk.y !== t.y || brk.z !== t.z) brk = { x: t.x, y: t.y, z: t.z, p: 0 };
-      const hardness = BLOCKS[t.b].h, required = requiredTool(t.b), correct = toolCanHarvest(t.b), tool = required && heldTool(required);
-      // Jeder Block ist mit der Hand abbaubar; passende Werkzeuge beschleunigen den Abbau.
-      const spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1) * (!toolMatchesBlock(t.b) ? 0.16 : 1);
-      brk.p += (dt * spdm) / (hardness * 0.8); brk.cannotHarvest = !correct; P.swing = Math.max(P.swing, 0.6);
+      // Jeder Block ist ohne Werkzeug normal abbaubar. Passende Werkzeuge sind nur ein Bonus.
+      const hardness = BLOCKS[t.b].h;
+      const spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1);
+      brk.p += (dt * spdm) / (hardness * 0.8); P.swing = Math.max(P.swing, 0.6);
       brk.snd = (brk.snd || 0) - dt; if (brk.snd <= 0) { brk.snd = 0.2; burst(t.x + 0.5 + t.nx * 0.5, t.y + 0.5 + t.ny * 0.5, t.z + 0.5 + t.nz * 0.5, blockTint(t.b), 3); noiseBurst(0.05, 0.25, 700); }
       if (brk.p >= 1) { breakBlock(t); brk = null; }
     }
