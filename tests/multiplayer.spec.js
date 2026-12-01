@@ -457,3 +457,39 @@ test('Guest clock follows the host and does not advance independently', async ({
   expect(result.rain).toBe(true);
   expect(result.timer).toBe(42);
 });
+
+
+test('Guest applies host mob snapshots and removes mobs that despawn', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?join=ABCD2345');
+  await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
+  await page.evaluate(() => window.__mpLastConnection.emit('data', {
+    type: 'world', seed: 2468, seedStr: 'mob-snapshot-guest-test',
+    spawn: { x: 0.5, z: 0.5 }, player: { x: 0.5, y: 30, z: 0.5, yaw: 0, pitch: 0 },
+    edits: [], playerProfiles: [], time: 0.3, rain: false, weatherTimer: 100
+  }));
+  await page.waitForFunction(() => window.DEV && window.DEV.state === 'play');
+  await page.evaluate(() => window.__mpLastConnection.emit('data', {
+    type: 'mob-state', seq: 1, mobs: [
+      { id: 501, type: 'pig', x: 5, y: 30, z: 7, yaw: 0.4, walk: 1, hp: 10 },
+      { id: 502, type: 'zombie', x: 9, y: 30, z: 3, yaw: 1.2, walk: 2, hp: 20 }
+    ]
+  }));
+  await page.waitForFunction(() => window.DEV.mobs().filter(m => m.remoteNetworkMob).length === 2);
+  const updated = await page.evaluate(() => {
+    window.__mpLastConnection.emit('data', {
+      type: 'mob-state', seq: 2, mobs: [
+        { id: 501, type: 'pig', x: 6, y: 30, z: 7, yaw: 0.6, walk: 2, hp: 9 },
+        { id: 502, type: 'zombie', x: 10, y: 30, z: 3, yaw: 1.3, walk: 2, hp: 18 }
+      ]
+    });
+    const mobs = window.DEV.mobs().filter(m => m.remoteNetworkMob);
+    return { count: mobs.length, pig: mobs.find(m => m.netId === 501), ids: mobs.map(m => m.netId) };
+  });
+  expect(updated.count).toBe(2);
+  expect(updated.ids).toContain(501);
+  expect(updated.pig.hp).toBe(9);
+  await page.evaluate(() => window.__mpLastConnection.emit('data', { type: 'mob-state', seq: 3, mobs: [] }));
+  await expect.poll(() => page.evaluate(() => window.DEV.mobs().filter(m => m.remoteNetworkMob).length)).toBe(0);
+});
