@@ -7,6 +7,7 @@
   const MAX_NET_RETRIES = 3;
   const links = new Map();
   const remotes = new Map();
+  const lastPvpHit = new Map();
   const worldAcks = new Set();
   const lastWorldSend = new Map();
   const WORLD_RESEND_MS = 1800;
@@ -264,6 +265,21 @@
       if (role === 'host') broadcast(packet, conn.peer);
       return;
     }
+    if (packet.type === 'pvp-hit') {
+      const attacker = remotes.get(packet.id);
+      if (attacker && packet.target === clientId && state === 'play') {
+        const dx = P.x - attacker.x, dz = P.z - attacker.z, dist = Math.hypot(dx, dz);
+        const facingX = -Math.sin(attacker.yaw), facingZ = -Math.cos(attacker.yaw);
+        const facing = dist > 0.001 ? (facingX * dx + facingZ * dz) / dist : 1;
+        if (dist <= 3.8 && Math.abs(P.y - attacker.y) <= 2.2 && facing > 0.28 && (Date.now() - (lastPvpHit.get(packet.id) || 0)) > 350) {
+          lastPvpHit.set(packet.id, Date.now());
+          damagePlayer(3, 'Spielerangriff');
+          attacker.action = 'hit'; attacker.actionTimer = 0.62; attacker.swing = 1;
+        }
+      }
+      if (role === 'host') broadcast(packet, conn.peer);
+      return;
+    }
     if (packet.type === 'block' && role === 'host') {
       remoteEdit = true;
       try { originalSetBlock(packet.x, packet.y, packet.z, packet.id, true); }
@@ -429,8 +445,15 @@
     startJoin(code);
   });
 
-  function sendPlayerAction(action) {
-    if (!peer || !links.size || !['break', 'place', 'hit', 'eat', 'drink'].includes(action)) return;
+  function sendPlayerAction(action, target) {
+    if (!peer || !links.size) return;
+    if (action === 'pvp-hit') {
+      const packet = { type: 'pvp-hit', id: localId(), clientId, target, at: Date.now() };
+      if (role === 'host') broadcast(packet);
+      else if (role === 'guest') for (const conn of links.values()) send(conn, packet);
+      return;
+    }
+    if (!['break', 'place', 'hit', 'eat', 'drink'].includes(action)) return;
     const packet = { type: 'action', id: localId(), clientId, action, at: Date.now() };
     if (role === 'host') broadcast(packet);
     else if (role === 'guest') for (const conn of links.values()) send(conn, packet);
