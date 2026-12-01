@@ -123,20 +123,24 @@ test('Hotbar slots can be selected by clicking directly', async ({ page }) => {
   await expect(slots.nth(4)).toHaveClass(/sel/);
 });
 
-test('Exhausted stamina starts a 20-second recovery cooldown', async ({ page }) => {
+test('Sprint becomes available again at 20 stamina points', async ({ page }) => {
   await startWorld(page);
-  const cooldown = await page.evaluate(() => {
-    DEV.P.stam = 0.1;
+  const result = await page.evaluate(() => {
+    DEV.P.stam = 19.9;
     DEV.P.stamCd = 0;
     DEV.P.sprintKey = true;
     DEV.keys.KeyW = true;
     DEV.step(0.1);
+    const recharged = DEV.P.stam;
+    DEV.step(0.1);
+    const sprinting = DEV.P.sprint;
     DEV.P.sprintKey = false;
     DEV.keys.KeyW = false;
-    return DEV.P.stamCd;
+    return { staminaAfterRecharge: recharged, sprinting, cooldown: DEV.P.stamCd };
   });
-  expect(cooldown).toBeGreaterThanOrEqual(19.8);
-  expect(cooldown).toBeLessThanOrEqual(20);
+  expect(result.staminaAfterRecharge).toBeGreaterThanOrEqual(20);
+  expect(result.sprinting).toBe(true);
+  expect(result.cooldown).toBe(0);
 });
 
 test('World can be exported and imported as JSON', async ({ page }) => {
