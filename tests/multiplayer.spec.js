@@ -211,4 +211,9 @@ test('Guest connected in host menu receives world after host starts it', async (
   const world = await page.evaluate(() => window.__worldTestConnection.sent.find(packet => packet.type === 'world'));
   expect(world.player).toBeTruthy();
   expect(typeof world.seed).toBe('number');
+  const sentBeforeAck = await page.evaluate(() => window.__worldTestConnection.sent.filter(packet => packet.type === 'world').length);
+  await page.evaluate(() => window.__worldTestConnection.emit('data', { type: 'world-ack', seed: DEV.G.worldSpawn ? 0 : 0 }));
+  await page.waitForTimeout(2100);
+  const sentAfterAck = await page.evaluate(() => window.__worldTestConnection.sent.filter(packet => packet.type === 'world').length);
+  expect(sentAfterAck).toBe(sentBeforeAck);
 });
