@@ -664,7 +664,7 @@ function attack() {
       if (m.remotePlayer) {
         const hw = 0.42;
         if (Math.abs(x - m.x) < hw && Math.abs(z - m.z) < hw && y > m.y && y < m.y + 1.8) {
-          sendPlayerAction('pvp-hit', m.remotePeer);
+          sendPlayerAction('pvp-hit', m.clientId || m.remotePeer);
           sfx('hit'); return true;
         }
         continue;
