@@ -343,3 +343,107 @@ test('Multiplayer rejects invalid remote positions and exposes player limit', as
   expect(result.remote).toBe(false);
   expect(result.max).toBe(8);
 });
+
+
+test('Guest restores the host avatar after the world snapshot resets entities', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?join=ABCD2345');
+  await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
+  const early = await page.evaluate(() => {
+    const conn = window.__mpLastConnection, hostId = conn.peer;
+    const player = { type: 'player', id: hostId, clientId: 'host-device',
+      p: { x: 4, y: 30, z: 4, yaw: 0.3, pitch: 0, walk: 0 } };
+    conn.emit('data', player);
+    const visibleBeforeWorld = window.DEV.mobs().some(m => m.remotePeer === hostId);
+    conn.emit('data', { type: 'world', seed: 2468, seedStr: 'remote-avatar-reset',
+      spawn: { x: 4, z: 4 }, player: { x: 4, y: 30, z: 4, yaw: 0, pitch: 0 },
+      edits: [], playerProfiles: [], time: 0.42, rain: false, weatherTimer: 120 });
+    window.__mpHostPlayerPacket = player;
+    return visibleBeforeWorld;
+  });
+  expect(early).toBe(true);
+  await page.waitForFunction(() => window.DEV && window.DEV.state === 'play');
+  await page.evaluate(() => window.__mpLastConnection.emit('data', window.__mpHostPlayerPacket));
+  const visible = await page.evaluate(() => window.DEV.mobs().some(m =>
+    m.remotePeer === window.__mpLastConnection.peer && m.remotePlayer));
+  expect(visible).toBe(true);
+});
+
+test('Host sends the current player roster and authoritative mob snapshots to joining guests', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?test=1');
+  await page.locator('#mpHost').click();
+  await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
+  const result = await page.evaluate(() => {
+    const peer = window.__mpPeers[0];
+    window.DEV.P.x = 1; window.DEV.P.y = 30; window.DEV.P.z = 1;
+    window.DEV.G.worldSpawn = { x: 1, z: 1 };
+    window.DEV.spawnMob('pig', 7, 30, 7);
+    window.DEV.set('play');
+    const makeConn = id => {
+      const handlers = {};
+      return { peer: id, open: true, sent: [],
+        on(event, fn) { (handlers[event] ||= []).push(fn); return this; },
+        emit(event, value) { for (const fn of handlers[event] || []) fn(value); },
+        send(packet) { this.sent.push(packet); }, close() {} };
+    };
+    const first = makeConn('voxelcraft-existing-guest');
+    peer.emit('connection', first); first.emit('open');
+    first.emit('data', { type: 'hello', clientId: 'guest-one' });
+    first.emit('data', { type: 'player', id: first.peer, clientId: 'guest-one',
+      p: { x: 8, y: 30, z: 8, yaw: 1, walk: 2 } });
+    const joining = makeConn('voxelcraft-new-guest');
+    peer.emit('connection', joining); joining.emit('open');
+    joining.emit('data', { type: 'hello', clientId: 'guest-two' });
+    joining.emit('data', { type: 'world-ack', seed: 1234 });
+    window.__mpRosterTestConn = joining;
+    return joining.sent.filter(p => p.type === 'player').map(p => p.id);
+  });
+  expect(result).toContain('voxelcraft-' + await page.locator('#mpRoom').inputValue());
+  expect(result).toContain('voxelcraft-existing-guest');
+  await page.waitForFunction(() => window.__mpRosterTestConn &&
+    window.__mpRosterTestConn.sent.some(p => p.type === 'mob-state' && p.mobs.some(m => m.type === 'pig')));
+});
+
+test('Guest applies remote block edits in chunks that were not loaded locally', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?join=ABCD2345');
+  await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
+  await page.evaluate(() => window.__mpLastConnection.emit('data', {
+    type: 'world', seed: 2468, seedStr: 'block-sync-test',
+    spawn: { x: 0.5, z: 0.5 }, player: { x: 0.5, y: 30, z: 0.5, yaw: 0, pitch: 0 },
+    edits: [], playerProfiles: [], time: 0.25, rain: false, weatherTimer: 120
+  }));
+  await page.waitForFunction(() => window.DEV && window.DEV.state === 'play');
+  const result = await page.evaluate(() => {
+    const before = window.DEV.chunks.size;
+    window.__mpLastConnection.emit('data', { type: 'block', x: 4096, y: 95, z: 4096, id: 8 });
+    return { before, after: window.DEV.chunks.size, block: window.DEV.getB(4096, 95, 4096, 0) };
+  });
+  expect(result.after).toBeGreaterThan(result.before);
+  expect(result.block).toBe(8);
+});
+
+test('Guest clock follows the host and does not advance independently', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?join=ABCD2345');
+  await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
+  await page.evaluate(() => window.__mpLastConnection.emit('data', {
+    type: 'world', seed: 2468, seedStr: 'clock-sync-test',
+    spawn: { x: 0.5, z: 0.5 }, player: { x: 0.5, y: 30, z: 0.5, yaw: 0, pitch: 0 },
+    edits: [], playerProfiles: [], time: 0.25, rain: false, weatherTimer: 120
+  }));
+  await page.waitForFunction(() => window.DEV && window.DEV.state === 'play');
+  const result = await page.evaluate(() => {
+    window.__mpLastConnection.emit('data', { type: 'world-state', time: 0.8, rain: true, weatherTimer: 42 });
+    window.DEV.step(1 / 60);
+    return { time: window.DEV.G.t, rain: window.DEV.W.rain, timer: window.DEV.W.timer };
+  });
+  expect(result.time).toBeCloseTo(0.8, 3);
+  expect(result.rain).toBe(true);
+  expect(result.timer).toBe(42);
+});
