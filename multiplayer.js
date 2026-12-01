@@ -7,6 +7,9 @@
   const MAX_NET_RETRIES = 3;
   const links = new Map();
   const remotes = new Map();
+  const worldAcks = new Set();
+  const lastWorldSend = new Map();
+  const WORLD_RESEND_MS = 1800;
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
   let pendingTimer = null, hostAttempts = 0, worldReceived = false, worldApplied = false, netRetries = 0;
   const initialJoinCode = (() => { try { return new URLSearchParams(window.location.search).get('join') || ''; } catch (_) { return ''; } })();
@@ -126,13 +129,21 @@
       edits: [...allEdits.entries()], playerProfiles: [...playerProfiles.entries()]
     };
   };
+  function sendWorldSnapshot(conn) {
+    if (!conn || !conn.open || role !== 'host' || state === 'menu' || !G.worldSpawn) return false;
+    const sent = send(conn, snapshot());
+    if (sent) lastWorldSend.set(conn.peer, Date.now());
+    return sent;
+  }
   function showPlayers() {
     $('mpPlayers').textContent = remotes.size
       ? 'Spieler: ' + [...remotes.keys()].map(x => x.replace(PREFIX, '')).join(', ')
       : '';
   }
-  async function applyWorld(packet) {
-    if (role !== 'guest' || !packet || !packet.player || worldReceived) return;
+  async function applyWorld(packet, conn) {
+    if (role !== 'guest' || !packet || !packet.player) return;
+    if (worldApplied) { send(conn, { type: 'world-ack', seed: packet.seed | 0 }); return; }
+    if (worldReceived) return;
     worldReceived = true;
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     try {
@@ -164,6 +175,7 @@
       if (profile) publishProfile(profile);
       worldApplied = true;
       sentWorld = true;
+      send(conn, { type: 'world-ack', seed: packet.seed | 0 });
     } catch (error) {
       worldReceived = false;
       console.error('[VoxelCraft Multiplayer] Welt konnte nicht geladen werden', error);
@@ -201,9 +213,21 @@
     if (!packet || typeof packet !== 'object') return;
     if (packet.type === 'hello' && role === 'host') {
       rememberProfile(packet.clientId || conn.peer, packet.profile);
-      const statePacket = snapshot();
-      if (state === 'play') { send(conn, statePacket); sentWorld = true; }
-      else send(conn, { type: 'waiting', message: 'Der Host startet die Welt. Bitte kurz warten.' });
+      worldAcks.delete(conn.peer);
+      lastWorldSend.delete(conn.peer);
+      if (state !== 'menu' && G.worldSpawn) {
+        sendWorldSnapshot(conn);
+        say('Welt wird an einen Spieler übertragen …');
+      } else {
+        send(conn, { type: 'waiting', message: 'Mit dem Host verbunden. Bitte auf dem Host-Gerät „Neue Welt“ oder „Spielstand fortsetzen“ starten.' });
+        say('Ein Spieler wartet · starte „Neue Welt“ oder setze deinen Spielstand fort.');
+      }
+      return;
+    }
+    if (packet.type === 'world-ack' && role === 'host') {
+      worldAcks.add(conn.peer);
+      lastWorldSend.delete(conn.peer);
+      say('Welt erfolgreich übertragen · Spieler hat den Empfang bestätigt.');
       return;
     }
     if (packet.type === 'profile' && role === 'host') { rememberProfile(packet.clientId || conn.peer, packet.profile); return; }
@@ -211,7 +235,7 @@
       say(packet.message || 'Verbunden · Warte auf die Welt des Hosts …');
       return;
     }
-    if (packet.type === 'world' && role === 'guest') { applyWorld(packet); return; }
+    if (packet.type === 'world' && role === 'guest') { applyWorld(packet, conn); return; }
     if (packet.type === 'player') {
       updateRemote(packet);
       if (role === 'host') broadcast(packet, conn.peer);
@@ -273,7 +297,7 @@
   function disconnect() {
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     for (const conn of links.values()) try { conn.close(); } catch (_) {}
-    links.clear();
+    links.clear(); worldAcks.clear(); lastWorldSend.clear();
     for (const id of [...remotes.keys()]) removeRemote(id);
     if (peer) {
       const old = peer;
@@ -392,15 +416,29 @@
   };
 
   setInterval(() => {
-    if (!peer || !links.size || state !== 'play') return;
-    const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
-    if (role === 'host') broadcast(packet);
-    else for (const conn of links.values()) send(conn, packet);
-    if (role === 'host' && !sentWorld) {
-      for (const conn of links.values()) send(conn, snapshot());
-      sentWorld = true;
+    if (!peer || !links.size) return;
+    const now = Date.now();
+    if (role === 'host') {
+      // Gäste dürfen vor dem Weltstart verbinden. Sobald der Host startet,
+      // wird das Weltpaket wiederholt, bis der Gast den Empfang bestätigt.
+      if (state !== 'menu' && G.worldSpawn) {
+        for (const conn of links.values()) {
+          if (worldAcks.has(conn.peer)) continue;
+          const last = lastWorldSend.get(conn.peer) || 0;
+          if (now - last >= WORLD_RESEND_MS) {
+            if (sendWorldSnapshot(conn) && !last) say('Welt wird an einen Spieler übertragen …');
+          }
+        }
+        if (state === 'play') {
+          const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
+          broadcast(packet);
+        }
+      }
+    } else if (role === 'guest' && state === 'play') {
+      const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
+      for (const conn of links.values()) send(conn, packet);
     }
-  }, 100);
+  }, 250);
 
   $('mpCopyCode').addEventListener('click', async () => {
     if (!room) return say('Noch kein aktiver Raumcode vorhanden.');
@@ -430,7 +468,7 @@
     get connectedPlayers() { return links.size; },
     get peerId() { return peer && peer.id; }
   };
-  say('PeerJS-Client v20 bereit · Raumcodes 6–8 Zeichen');
+  say('PeerJS-Client v21 bereit · Raumcodes 6–8 Zeichen');
   updateRoomDisplay();
   if (initialJoinCode) {
     const code = initialJoinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
