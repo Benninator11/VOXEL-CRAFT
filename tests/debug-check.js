@@ -21,6 +21,8 @@ const checks = [
     ['multiplayer.js parses', () => { new vm.Script(files.multi); return true; }],
     ['core.js parses', () => { new vm.Script(files.core); return true; }],
     ['chunk spiral state is initialized without a TDZ', () => /var spiral = \[\], spiralR = -1/.test(files.core) && files.core.includes('function streamChunks')],
+    ['stream unload timestamp is TDZ-safe', () => /var lastUnload = 0/.test(files.core)],
+    ['vertex shader declares matching float precision', () => /VERTEX_SHADER, `precision mediump float;/.test(files.core)],
     ['textures.js parses', () => { new vm.Script(files.textures); return true; }],
     ['browser specs parse', () => { new vm.Script(files.browserTests); new vm.Script(files.multiplayerTests); return true; }],
     ['package.json is valid JSON', () => true]
@@ -37,7 +39,7 @@ const checks = [
   [
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v20 bereit')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=20')],
-    ['service worker cache is v24', () => files.sw.includes('voxel-v25')],
+    ['service worker cache is v24', () => files.sw.includes('voxel-v26')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
