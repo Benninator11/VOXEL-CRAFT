@@ -157,6 +157,10 @@ test('World can be exported and imported as JSON', async ({ page }) => {
 
 test('Multiplayer archive download contains the host room and player profiles', async ({ page }) => {
   await startWorld(page);
+  // The export control lives in the main menu, so return there before testing it.
+  await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
+  await page.locator('#bQuit').click();
+  await expect(page.locator('#menu')).toBeVisible();
   await page.evaluate(() => {
     window.VoxelCraftMultiplayer = {
       role: 'host', room: 'ABCD2345', clientId: 'host-device',
