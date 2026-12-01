@@ -5,11 +5,15 @@
   const PREFIX = 'voxelcraft-';
   const CONNECT_TIMEOUT = 30000;
   const MAX_NET_RETRIES = 3;
+  const MAX_PLAYERS = 8;
+  const MAX_PING_MISSES = 3;
+  const PING_TIMEOUT_MS = 9000;
   const links = new Map();
   const remotes = new Map();
   const lastPvpHit = new Map();
   const pingSentAt = new Map();
   const peerLatency = new Map();
+  const missedPings = new Map();
   let lastPingSweep = 0;
   const worldAcks = new Set();
   const lastWorldSend = new Map();
@@ -189,6 +193,8 @@
   }
   function updateRemote(packet) {
     if (!packet.id || packet.id === localId() || !packet.p) return;
+    const p = packet.p;
+    if (![p.x, p.y, p.z].every(Number.isFinite) || Math.abs(p.x) > 1000000 || Math.abs(p.y) > 1000000 || Math.abs(p.z) > 1000000) return;
     let mob = remotes.get(packet.id);
     if (!mob) {
       mob = { type: 'zombie', remotePeer: packet.id, remotePlayer: true, x: packet.p.x, y: packet.p.y, z: packet.p.z,
@@ -198,7 +204,6 @@
       remotes.set(packet.id, mob);
       mobs.push(mob);
     }
-    const p = packet.p;
     // Sanftes Interpolieren verhindert Teleportieren bei kleinen Netzwerklatenzen.
     const blend = 0.38;
     mob.x += (p.x - mob.x) * blend;
@@ -228,6 +233,7 @@
       const sentAt = pingSentAt.get(conn.peer);
       if (Number.isFinite(sentAt) && packet.nonce === sentAt) {
         peerLatency.set(conn.peer, Math.max(0, Date.now() - sentAt));
+        missedPings.set(conn.peer, 0);
         pingSentAt.delete(conn.peer);
       }
       return;
@@ -322,6 +328,11 @@
       return;
     }
     const id = conn.peer;
+    if (links.has(id)) { try { conn.close(); } catch (_) {} return; }
+    if (role === 'host' && links.size >= MAX_PLAYERS - 1) {
+      try { conn.on('open', () => { send(conn, { type: 'waiting', message: 'Der Raum ist voll (maximal 8 Spieler). Bitte später erneut versuchen.' }); conn.close(); }); } catch (_) {}
+      return;
+    }
     let opened = false, closed = false;
     const timeout = setTimeout(() => {
       if (opened || closed || conn.open) return;
@@ -336,6 +347,7 @@
       opened = true;
       clearTimeout(timeout);
       links.set(id, conn);
+      missedPings.set(id, 0);
       netRetries = 0; reconnectScheduled = false;
       say(role === 'guest' ? 'Datenkanal offen · fordere Welt an …' : 'Spieler verbunden · ' + id.replace(PREFIX, ''));
       if (role === 'guest') send(conn, { type: 'hello', clientId, profile: localProfile() });
@@ -345,7 +357,7 @@
     conn.on('close', () => {
       closed = true;
       clearTimeout(timeout);
-      links.delete(id); worldAcks.delete(id); lastWorldSend.delete(id); peerLatency.delete(id); pingSentAt.delete(id);
+      links.delete(id); worldAcks.delete(id); lastWorldSend.delete(id); peerLatency.delete(id); pingSentAt.delete(id); missedPings.delete(id);
       removeRemote(id);
       if (role === 'guest') scheduleGuestReconnect('Verbindung zum Host getrennt');
       else say('Spieler hat Verbindung getrennt.');
@@ -364,7 +376,7 @@
     role = null; room = ''; reconnectScheduled = false; netRetries = 0;
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     for (const conn of links.values()) try { conn.close(); } catch (_) {}
-    links.clear(); worldAcks.clear(); lastWorldSend.clear(); pingSentAt.clear(); peerLatency.clear(); lastWorldStateAt = 0;
+    links.clear(); worldAcks.clear(); lastWorldSend.clear(); pingSentAt.clear(); peerLatency.clear(); missedPings.clear(); lastWorldStateAt = 0;
     for (const id of [...remotes.keys()]) removeRemote(id);
     if (peer) {
       const old = peer;
@@ -511,6 +523,17 @@
     if (now - lastPingSweep >= 3000) {
       lastPingSweep = now;
       for (const [id, conn] of links) {
+        const previousPing = pingSentAt.get(id);
+        if (Number.isFinite(previousPing) && now - previousPing > PING_TIMEOUT_MS) {
+          const misses = (missedPings.get(id) || 0) + 1;
+          missedPings.set(id, misses);
+          pingSentAt.delete(id);
+          if (misses >= MAX_PING_MISSES) {
+            say('Spieler ' + id.replace(PREFIX, '') + ' antwortet nicht · Verbindung wird geschlossen.');
+            try { conn.close(); } catch (_) {}
+            continue;
+          }
+        }
         const nonce = now;
         pingSentAt.set(id, nonce);
         send(conn, { type: 'ping', nonce, sentAt: now });
@@ -568,6 +591,7 @@
     get role() { return role; },
     get room() { return room; },
     get connectedPlayers() { return links.size; },
+    get maxPlayers() { return MAX_PLAYERS; },
     get averageLatency() { const values = [...peerLatency.values()]; return values.length ? Math.round(values.reduce((a,b) => a+b, 0) / values.length) : null; },
     get connectionDetails() { return [...links.keys()].map(id => ({ peer: id, latency: peerLatency.get(id) ?? null, open: !!links.get(id)?.open })); },
     get peerId() { return peer && peer.id; }
