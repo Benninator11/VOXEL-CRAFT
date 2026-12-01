@@ -19,7 +19,7 @@ const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
     ['water movement supports controlled ascent and diving', () => files.game.includes('Schwimmen: mehr Kontrolle') && files.game.includes('Shift taucht ab') && files.game.includes('Leertaste schwimmt nach oben')],
-    ['player combat sends validated PvP hit packets', () => files.game.includes("sendPlayerAction('pvp-hit', m.remotePeer)") && files.multi.includes("packet.type === 'pvp-hit'") && files.multi.includes('facing > 0.28')],
+    ['player combat sends validated PvP hit packets', () => files.game.includes("sendPlayerAction('pvp-hit', m.clientId || m.remotePeer)") && files.multi.includes("packet.type === 'pvp-hit'") && files.multi.includes('facing > 0.28')],
     ['sprint unlocks at 20 stamina instead of a 20-second timer', () => files.game.includes('P.stam >= 20') && !files.game.includes('P.stamCd = 20')],
     ['stamina HUD shows recharge progress to 20', () => files.game.includes("'Aufladen ' + Math.ceil(P.stam) + '/20'")],
     ['hotbar is enlarged on desktop and touch screens', () => files.html.includes('#hot .slot{width:58px;height:58px}') && files.html.includes('9.5vw,52px')],
@@ -48,12 +48,13 @@ const checks = [
   ],
   [
     ['remote player movement and action packets are handled', () => files.multi.includes("packet.type === 'action'") && files.multi.includes("mob.remotePlayer: true") === false && files.multi.includes('remotePlayer: true') && files.multi.includes("packet.type === 'player'")],
-    ['player action animations are rendered', () => files.game.includes("action === 'eat'") && files.game.includes("action === 'hit'") && files.game.includes('remotePlayer')],
+    ['new guests spawn away from the host and get their own starter gear', () => files.multi.includes('const startAngle = (spawnHash % 628319) / 100000') && files.multi.includes('addItem(104, 1); addItem(102, 3)')],
+    ['player action animations are rendered', () => files.game.includes("action === 'eat'") && files.game.includes("action === 'hit'") && files.game.includes('remotePlayer') && files.game.includes('const segment = (cx, y0, z0')],
     ['host synchronizes day and weather', () => files.multi.includes("type: 'world-state'") && files.multi.includes("packet.type === 'world-state'")],
     ['player action browser test exists', () => files.multiplayerTests.includes('Player actions are relayed and animate the remote player')],
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v22 bereit')],
-    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=23')],
-    ['service worker cache is v29', () => files.sw.includes('voxel-v32')],
+    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=25')],
+    ['service worker cache is v29', () => files.sw.includes('voxel-v34')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
@@ -90,7 +91,7 @@ const checks = [
     ['profile store API is exposed', () => files.game.includes('storeMultiplayerProfiles')],
     ['host archive API is exposed', () => files.multi.includes('exportArchive: async () =>')],
     ['profile archive is persisted in IndexedDB', () => files.game.includes("'mp-session-profiles'")],
-    ['legacy local profile is still retained', () => files.game.includes("'mp-player-profile'")],
+    ['multiplayer profiles use separate per-client IndexedDB keys', () => files.game.includes('mp-player-profile:v2:') && files.multi.includes('loadMultiplayerProfile(packet.seed, clientId)')],
     ['archive includes host room and player IDs', () => files.game.includes('roomCode: session.roomCode') && files.game.includes('players: [...profileRows.entries()]')]
   ],
   [

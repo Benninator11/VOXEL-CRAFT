@@ -189,10 +189,19 @@ function captureMultiplayerProfile() {
     p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, stamCd: P.stamCd || 0, spawn: P.spawn ? { ...P.spawn } : null }
   };
 }
-async function loadMultiplayerProfile(seed) {
-  if (!DB.db) return null;
+const multiplayerProfileKey = (playerId) => 'mp-player-profile:v2:' + encodeURIComponent(String(playerId || 'local'));
+async function storeMultiplayerProfile(profile, playerId) {
+  if (!DB.db && !await DB.open()) throw new Error('Lokaler Spielerspeicher ist nicht verfügbar');
+  if (!profile || typeof profile !== 'object') throw new Error('Ungültiges Spielerprofil');
+  await DB.put(multiplayerProfileKey(playerId), await pack(profile));
+  return true;
+}
+async function loadMultiplayerProfile(seed, playerId) {
+  if (!DB.db && !await DB.open()) return null;
   try {
-    const saved = await DB.get('mp-player-profile');
+    const mp = window.VoxelCraftMultiplayer;
+    const id = playerId || (mp && mp.clientId) || 'local';
+    const saved = await DB.get(multiplayerProfileKey(id));
     if (!saved) return null;
     const profile = await unpack(saved);
     if ((profile.seed | 0) !== (seed | 0)) return null;
@@ -233,13 +242,35 @@ async function saveGame(manual) {
   saving = true;
   let success = false;
   try {
-    const meta = { ws: G.worldSpawn, seed: SEED, seedStr: G.seedStr, t: G.t, xp: G.xp, sp: G.sp, kills: G.kills, sk: G.sk, hot, inv, chests: [...chestData], craftGrid, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, stamCd: P.stamCd || 0, spawn: P.spawn } };
+    const mp = window.VoxelCraftMultiplayer;
+    const playerId = mp && mp.clientId ? mp.clientId : 'local';
+    let previousMeta = null;
+    if (mp && mp.role) {
+      try { const previous = await DB.get('meta'); if (previous) previousMeta = await unpack(previous); } catch (_) { previousMeta = null; }
+    }
+    const currentMeta = { ws: G.worldSpawn, seed: SEED, seedStr: G.seedStr, t: G.t, xp: G.xp, sp: G.sp, kills: G.kills, sk: G.sk, hot, inv, chests: [...chestData], craftGrid, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hp: P.hp, hunger: P.hunger, thirst: P.thirst, stam: P.stam, stamCd: P.stamCd || 0, spawn: P.spawn } };
+    let meta = currentMeta;
+    if (mp && mp.role) {
+      const ownsSharedMeta = !previousMeta
+        ? true
+        : previousMeta.ownerClientId
+          ? previousMeta.ownerClientId === playerId
+          : mp.role === 'host';
+      if (ownsSharedMeta) meta = { ...currentMeta, ownerClientId: playerId };
+      else meta = {
+        ...currentMeta,
+        xp: previousMeta.xp ?? 0, sp: previousMeta.sp ?? 0, kills: previousMeta.kills ?? 0,
+        sk: previousMeta.sk || currentMeta.sk, hot: previousMeta.hot ?? 0,
+        inv: previousMeta.inv || [], chests: previousMeta.chests || [],
+        craftGrid: previousMeta.craftGrid || [], p: previousMeta.p || currentMeta.p,
+        ownerClientId: previousMeta.ownerClientId || 'legacy-local-player'
+      };
+    }
     await DB.put('meta', await pack(meta));
     await flushEdits();
-    const mp = window.VoxelCraftMultiplayer;
     if (mp && mp.role) {
       const profile = captureMultiplayerProfile();
-      await DB.put('mp-player-profile', await pack(profile));
+      await storeMultiplayerProfile(profile, playerId);
       if (typeof mp.publishProfile === 'function') mp.publishProfile(profile);
     }
     if (saveErr) throw new Error('Ein Teil der Weltänderungen konnte nicht gespeichert werden');
@@ -268,6 +299,9 @@ async function loadGame() {
   craftGrid.fill(null); for (let i = 0; i < craftGrid.length; i++) craftGrid[i] = meta.craftGrid && meta.craftGrid[i] || null;
   for (let i = 0; i < 36; i++) inv[i] = meta.inv[i] || null;
   hot = meta.hot; Object.assign(P, meta.p); P.px = P.x; P.py = P.y; P.pz = P.z;
+  const mp = window.VoxelCraftMultiplayer;
+  const ownProfile = await loadMultiplayerProfile(meta.seed, mp && mp.clientId);
+  if (ownProfile) restoreMultiplayerProfile(ownProfile);
   if (bad) setTimeout(() => note('Beschädigte Speicherdaten ignoriert – betroffene Bereiche aus dem Seed neu erzeugt', 5000), 500);
   return true;
 }
@@ -297,7 +331,9 @@ async function buildWorldArchive() {
     const name = String(key);
     if (name.startsWith('c:')) chunksOut.push([name.slice(2), await unpack(await DB.get(key))]);
   }
-  const profileRecord = await DB.get('mp-player-profile');
+  const mp = window.VoxelCraftMultiplayer;
+  const activePlayerId = mp && mp.clientId ? mp.clientId : 'local';
+  const profileRecord = await DB.get(multiplayerProfileKey(activePlayerId));
   const profile = profileRecord ? await unpack(profileRecord) : null;
   return {
     format: 'VOXELCRAFT_WORLD',
@@ -364,9 +400,15 @@ async function importWorldJSON(file) {
   await DB.clear();
   await DB.put('meta', await pack(world.meta));
   for (const [key, edits] of world.chunks) await DB.put('c:' + key, await pack(edits));
-  if (world.multiplayerProfile) await DB.put('mp-player-profile', await pack(world.multiplayerProfile));
+  const importingClientId = window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.clientId || 'local';
+  if (world.multiplayerProfile) await storeMultiplayerProfile(world.multiplayerProfile, importingClientId);
   if (isMultiplayer && data.multiplayer && Array.isArray(data.multiplayer.players)) {
-    await storeMultiplayerProfiles(data.multiplayer.players);
+    const rows = data.multiplayer.players.filter(row => Array.isArray(row) && typeof row[0] === 'string' && row[1]);
+    await storeMultiplayerProfiles(rows);
+    for (const [id, profile] of rows) await storeMultiplayerProfile(profile, id);
+    const exportedId = data.multiplayer.clientId;
+    const exportedProfile = rows.find(row => row[0] === exportedId);
+    if (exportedProfile) await storeMultiplayerProfile(exportedProfile[1], importingClientId);
   }
   chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
   if (!await loadGame()) throw new Error('Importierter Spielstand konnte nicht geladen werden');
@@ -891,21 +933,60 @@ function drawMob(dyn, m) {
   if (t === 'zombie' || t === 'boss') {
     const k = d.h / 1.8;
     const player = !!m.remotePlayer;
-    const sk = player ? [0.18, 0.42, 0.68] : [0.2, 0.45, 0.62];
-    const pants = player ? [0.12, 0.19, 0.28] : [0.22, 0.22, 0.5];
-    const skin = player ? [0.82, 0.62, 0.43] : d.col;
-    const action = player && m.actionTimer > 0 ? m.action : '';
-    const armLift = action === 'eat' || action === 'drink' ? 0.38 * Math.min(1, m.actionTimer * 2) : 0;
-    const armReach = action === 'hit' || action === 'break' || action === 'place' ? 0.34 * Math.min(1, m.actionTimer * 2) : 0;
-    const legSwing = m.sneaking ? 0.45 : m.sprinting ? 1.35 : 1;
-    L(-0.3, 0, -0.15 + sw * 0.3 * legSwing, 0, 0.7, 0.15 + sw * 0.3 * legSwing, pants, k);
-    L(0, 0, -0.15 - sw * 0.3 * legSwing, 0.3, 0.7, 0.15 - sw * 0.3 * legSwing, pants, k);
-    L(-0.3, 0.7, -0.15, 0.3, 1.4, 0.15, sk, k);
-    L(-0.25, 1.4, -0.25, 0.25, 1.9 - 0.1, 0.25, skin, k);
-    L(-0.17, 1.58, 0.25, -0.05, 1.66, 0.27, [0.02, 0.02, 0.02], k);
-    L(0.05, 1.58, 0.25, 0.17, 1.66, 0.27, [0.02, 0.02, 0.02], k);
-    L(-0.55 - armReach * 0.25, 1.1 + armLift + armReach, 0.0, -0.3, 1.4 + armLift + armReach, 0.65, skin, k);
-    L(0.3, 1.1 + armLift, 0.0, 0.55 + armReach, 1.4 + armLift, 0.65 + armReach, skin, k);
+    if (player) {
+      const palette = [[0.18,0.42,0.68],[0.68,0.22,0.18],[0.22,0.5,0.25],[0.48,0.28,0.66],[0.78,0.42,0.12],[0.12,0.48,0.52]];
+      const identity = String(m.clientId || m.remotePeer || 'player');
+      let colorHash = 2166136261;
+      for (let i = 0; i < identity.length; i++) colorHash = Math.imul(colorHash ^ identity.charCodeAt(i), 16777619) >>> 0;
+      const shirt = palette[colorHash % palette.length], pants = [0.12,0.18,0.27], skin = [0.82,0.62,0.43];
+      const action = m.actionTimer > 0 ? m.action : '';
+      const motion = clamp(Number(m.moveAmount) || 0, 0, 1);
+      const gait = Math.sin(m.walk) * (m.sprinting ? 0.95 : 0.68) * motion;
+      const crouch = m.sneaking ? 0.16 : 0;
+      const segment = (cx, y0, z0, length, angle, width, depth, color) => {
+        const dy = -length * Math.cos(angle), dz = length * Math.sin(angle);
+        const ny = Math.sin(angle) * depth * 0.5, nz = Math.cos(angle) * depth * 0.5;
+        const ys = [], zs = [];
+        for (const along of [0, 1]) for (const side of [-1, 1]) {
+          ys.push(y0 + dy * along + ny * side);
+          zs.push(z0 + dz * along + nz * side);
+        }
+        L(cx - width * 0.5, Math.min(...ys), Math.min(...zs), cx + width * 0.5, Math.max(...ys), Math.max(...zs), color, k);
+        return { y: y0 + dy, z: z0 + dz };
+      };
+      // Minecraft-Stil: getrennte Beine, Ärmel und Unterarme mit gegengleichem Armschwung.
+      const leftLeg = segment(-0.15, 0.72 - crouch, 0, 0.68, gait * 0.9, 0.27, 0.26, pants);
+      const rightLeg = segment(0.15, 0.72 - crouch, 0, 0.68, -gait * 0.9, 0.27, 0.26, pants);
+      L(-0.29, 0.69 - crouch, -0.17, 0.29, 1.39 - crouch, 0.17, shirt, k);
+      L(-0.25, 1.39 - crouch, -0.25, 0.25, 1.89 - crouch, 0.25, skin, k);
+      L(-0.17, 1.57 - crouch, 0.251, -0.05, 1.66 - crouch, 0.275, [0.02,0.02,0.02], k);
+      L(0.05, 1.57 - crouch, 0.251, 0.17, 1.66 - crouch, 0.275, [0.02,0.02,0.02], k);
+      const actionPower = Math.min(1, Math.max(0, m.actionTimer * 2));
+      const idle = Math.sin(performance.now() / 650 + (colorHash % 17)) * 0.035;
+      const leftArmAngle = -gait * 0.85 + idle;
+      let rightArmAngle = gait * 0.85 + idle;
+      if (action === 'hit') rightArmAngle = 1.25 * actionPower;
+      else if (action === 'break' || action === 'place') rightArmAngle = 0.95 * actionPower;
+      else if (action === 'eat' || action === 'drink') rightArmAngle = 2.15 * actionPower;
+      const leftElbow = segment(-0.42, 1.34 - crouch, 0, 0.34, leftArmAngle, 0.22, 0.22, shirt);
+      segment(-0.42, leftElbow.y, leftElbow.z, 0.34, leftArmAngle * 0.85, 0.22, 0.22, skin);
+      const rightElbow = segment(0.42, 1.34 - crouch, 0, 0.34, rightArmAngle, 0.22, 0.22, shirt);
+      segment(0.42, rightElbow.y, rightElbow.z, 0.34, rightArmAngle * 0.85, 0.22, 0.22, skin);
+      // Schuhe folgen dem Schritt, bleiben aber als eigene Pixel-Quader erkennbar.
+      L(-0.28, 0, leftLeg.z - 0.10, -0.02, 0.16, leftLeg.z + 0.17, [0.07,0.07,0.08], k);
+      L(0.02, 0, rightLeg.z - 0.10, 0.28, 0.16, rightLeg.z + 0.17, [0.07,0.07,0.08], k);
+    } else {
+      const sk = [0.2, 0.45, 0.62], pants = [0.22, 0.22, 0.5], skin = d.col;
+      const legSwing = m.sneaking ? 0.45 : m.sprinting ? 1.35 : 1;
+      L(-0.3, 0, -0.15 + sw * 0.3 * legSwing, 0, 0.7, 0.15 + sw * 0.3 * legSwing, pants, k);
+      L(0, 0, -0.15 - sw * 0.3 * legSwing, 0.3, 0.7, 0.15 - sw * 0.3 * legSwing, pants, k);
+      L(-0.3, 0.7, -0.15, 0.3, 1.4, 0.15, sk, k);
+      L(-0.25, 1.4, -0.25, 0.25, 1.8, 0.25, skin, k);
+      L(-0.17, 1.58, 0.25, -0.05, 1.66, 0.27, [0.02, 0.02, 0.02], k);
+      L(0.05, 1.58, 0.25, 0.17, 1.66, 0.27, [0.02, 0.02, 0.02], k);
+      L(-0.55, 1.1, 0.0, -0.3, 1.4, 0.65, skin, k);
+      L(0.3, 1.1, 0.0, 0.55, 1.4, 0.65, skin, k);
+    }
   } else if (t === 'skeleton') {
     const b = d.col;
     L(-0.2, 0, -0.08 + sw * 0.25, -0.02, 0.7, 0.08 + sw * 0.25, b); L(0.02, 0, -0.08 - sw * 0.25, 0.2, 0.7, 0.08 - sw * 0.25, b);
@@ -1447,7 +1528,7 @@ requestAnimationFrame(frame);
 
 // Dev-Konsole
 window.DEV = { P, G, W, inv, mobs: () => mobs, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
-window.VoxelCraftSave = { loadMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
+window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
   if (c === 'time') G.t = +a[0]; else if (c === 'tp') { P.x = +a[0]; P.y = +a[1]; P.z = +a[2]; } else if (c === 'give') addItem(+a[0], +(a[1] || 1));

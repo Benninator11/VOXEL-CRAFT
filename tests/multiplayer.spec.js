@@ -222,7 +222,8 @@ test('Player actions are relayed and animate the remote player', async ({ page }
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
   await page.goto('/?test=1');
-  await page.waitForFunction(() => window.VoxelCraftMultiplayer);
+  await page.locator('#mpHost').click();
+  await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
   await page.evaluate(() => {
     const peer = window.__mpPeers[0];
     const conn = { peer: 'voxelcraft-remote', open: true, handlers: {}, sent: [],
@@ -230,18 +231,21 @@ test('Player actions are relayed and animate the remote player', async ({ page }
       send(packet) { this.sent.push(packet); } };
     peer.emit('connection', conn);
     conn.handlers.open();
-    conn.handlers.data({ type: 'player', id: 'voxelcraft-remote', p: { x: 2, y: 30, z: 3, yaw: 0.5, walk: 4.3, sprinting: true } });
+    conn.handlers.data({ type: 'player', id: 'voxelcraft-remote', clientId: 'remote-client', p: { x: 2, y: 30, z: 3, yaw: 0.5, walk: 4.3, sprinting: true } });
     conn.handlers.data({ type: 'action', id: 'voxelcraft-remote', action: 'eat' });
   });
   const result = await page.evaluate(() => {
     const remote = window.DEV.mobs().find(m => m.remotePeer === 'voxelcraft-remote');
-    return { remote: !!remote, player: !!remote?.remotePlayer, action: remote?.action, timer: remote?.actionTimer, sprinting: remote?.sprinting };
+    return { remote: !!remote, player: !!remote?.remotePlayer, action: remote?.action, timer: remote?.actionTimer,
+      sprinting: remote?.sprinting, moveAmount: remote?.moveAmount, clientId: remote?.clientId };
   });
   expect(result.remote).toBe(true);
   expect(result.player).toBe(true);
   expect(result.action).toBe('eat');
   expect(result.timer).toBeGreaterThan(0);
   expect(result.sprinting).toBe(true);
+  expect(result.moveAmount).toBeGreaterThan(0);
+  expect(result.clientId).toBe('remote-client');
 });
 
 
@@ -249,7 +253,8 @@ test('A nearby player hit damages the receiving player', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
   await page.goto('/?test=1');
-  await page.waitForFunction(() => window.VoxelCraftMultiplayer && window.DEV);
+  await page.locator('#mpHost').click();
+  await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
   const result = await page.evaluate(() => {
     const peer = window.__mpPeers[0];
     const handlers = {};
@@ -261,14 +266,62 @@ test('A nearby player hit damages the receiving player', async ({ page }) => {
     conn.emit('open');
     window.DEV.P.x = 0; window.DEV.P.y = 30; window.DEV.P.z = 0;
     window.DEV.P.hp = 20; window.DEV.set('play');
-    conn.emit('data', { type: 'player', id: 'attacker-peer', clientId: 'attacker-client',
-      p: { x: 0, y: 30, z: -2, yaw: 0, pitch: 0, walk: 0 } });
-    conn.emit('data', { type: 'pvp-hit', id: 'attacker-peer', clientId: 'attacker-client',
-      target: window.VoxelCraftMultiplayer.clientId, at: Date.now() });
-    return { hp: window.DEV.P.hp, remoteClientId: window.DEV.mobs().find(m => m.remotePeer === 'attacker-peer')?.clientId };
+    conn.emit('data', { type: 'player', id: 'voxelcraft-attacker', clientId: 'attacker-client',
+      p: { x: 0, y: 30, z: 2, yaw: 0, pitch: 0, walk: 0 } });
+    conn.emit('data', { type: 'pvp-hit', id: 'voxelcraft-attacker', clientId: 'attacker-client',
+      target: window.VoxelCraftMultiplayer.clientId, damage: 3, at: Date.now() });
+    return { hp: window.DEV.P.hp, remoteClientId: window.DEV.mobs().find(m => m.remotePeer === 'voxelcraft-attacker')?.clientId };
   });
   expect(result.remoteClientId).toBe('attacker-client');
   expect(result.hp).toBe(17);
+});
+
+test('Guest sees the host avatar and receives a separate starter inventory', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?join=ABCD2345');
+  await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
+  await page.evaluate(() => {
+    window.__mpLastConnection.emit('data', {
+      type: 'world', seed: 2468, seedStr: 'inventory-isolation-test',
+      spawn: { x: 0.5, z: 0.5 },
+      player: { x: 0.5, y: 30, z: 0.5, yaw: 0, pitch: 0 },
+      edits: [],
+      playerProfiles: [['host-client-id', { seed: 2468, inv: [{ id: 128, n: 1, d: 320, e: 0 }], xp: 99,
+        p: { x: 0.5, y: 30, z: 0.5 } }]]
+    });
+  });
+  await page.waitForFunction(() => window.DEV && window.DEV.state === 'play');
+  const result = await page.evaluate(() => {
+    const hostPeer = window.__mpLastConnection.peer;
+    window.__mpLastConnection.emit('data', { type: 'player', id: hostPeer, clientId: 'host-client-id',
+      p: { x: 0.5, y: 30, z: 0.5, yaw: 0, pitch: 0, walk: 0 } });
+    const remoteHost = window.DEV.mobs().find(m => m.remotePeer === hostPeer && m.remotePlayer);
+    return {
+      distance: Math.hypot(window.DEV.P.x - 0.5, window.DEV.P.z - 0.5),
+      inventory: window.DEV.inv.filter(Boolean).map(s => s.id),
+      hostVisible: !!remoteHost
+    };
+  });
+  expect(result.distance).toBeGreaterThan(1.5);
+  expect(result.inventory).toContain(104);
+  expect(result.inventory).not.toContain(128);
+  expect(result.hostVisible).toBe(true);
+});
+
+test('Multiplayer profiles are isolated by player ID', async ({ page }) => {
+  await page.goto('/?test=1');
+  await page.waitForFunction(() => !!window.VoxelCraftSave);
+  const result = await page.evaluate(async () => {
+    const base = { seed: 7654, p: { x: 0, y: 30, z: 0 } };
+    await VoxelCraftSave.storeMultiplayerProfile({ ...base, inv: [{ id: 104, n: 1 }] }, 'host-tab');
+    await VoxelCraftSave.storeMultiplayerProfile({ ...base, inv: [{ id: 108, n: 1 }] }, 'guest-tab');
+    const host = await VoxelCraftSave.loadMultiplayerProfile(7654, 'host-tab');
+    const guest = await VoxelCraftSave.loadMultiplayerProfile(7654, 'guest-tab');
+    return { host: host.inv[0].id, guest: guest.inv[0].id };
+  });
+  expect(result.host).toBe(104);
+  expect(result.guest).toBe(108);
 });
 
 

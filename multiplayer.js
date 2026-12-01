@@ -145,9 +145,12 @@
     return sent;
   }
   function showPlayers() {
-    $('mpPlayers').textContent = remotes.size
-      ? 'Spieler: ' + [...remotes.keys()].map(x => x.replace(PREFIX, '')).join(', ')
-      : '';
+    if (!role) { $('mpPlayers').textContent = ''; return; }
+    const names = [...remotes.keys()].map(x => x.replace(PREFIX, '').slice(0, 12));
+    const total = Math.min(MAX_PLAYERS, names.length + 1);
+    const latency = [...peerLatency.values()];
+    const ping = latency.length ? Math.round(latency.reduce((a, b) => a + b, 0) / latency.length) + ' ms' : '–';
+    $('mpPlayers').textContent = 'Spieler: ' + total + '/' + MAX_PLAYERS + ' · Ping: ' + ping + (names.length ? ' · ' + names.join(', ') : '');
   }
   async function applyWorld(packet, conn) {
     if (role !== 'guest' || !packet || !packet.player) return;
@@ -161,7 +164,7 @@
       if (savedRows.length) persistProfiles();
       const sharedProfile = savedRows.find(row => Array.isArray(row) && row[0] === clientId && row[1] && (row[1].seed | 0) === (packet.seed | 0));
       const profile = (sharedProfile && sharedProfile[1]) || (window.VoxelCraftSave
-        ? await window.VoxelCraftSave.loadMultiplayerProfile(packet.seed)
+        ? await window.VoxelCraftSave.loadMultiplayerProfile(packet.seed, clientId)
         : null);
       if (role !== 'guest') return;
       chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear();
@@ -177,11 +180,33 @@
       const restored = profile && window.VoxelCraftSave.restoreMultiplayerProfile(profile);
       if (restored) {
         ensureAround(P.x, P.z);
-        say('Welt verbunden · dein gespeicherter Spielerstand wurde geladen');
+        say('Welt verbunden · dein persönlicher Spielerstand wurde geladen');
       } else {
-        say('Welt synchronisiert · Mehrspieler verbunden');
+        let spawnHash = 2166136261;
+        for (let i = 0; i < clientId.length; i++) spawnHash = Math.imul(spawnHash ^ clientId.charCodeAt(i), 16777619) >>> 0;
+        const startAngle = (spawnHash % 628319) / 100000;
+        let placed = false;
+        for (let i = 0; i < 18; i++) {
+          const angle = startAngle + i * 2.399963, radius = 2.8 + Math.floor(i / 6) * 1.25;
+          const x = packet.player.x + Math.cos(angle) * radius;
+          const z = packet.player.z + Math.sin(angle) * radius;
+          ensureAround(x, z);
+          const y = surfaceY(x, z) + 0.05;
+          if (getB(Math.floor(x), Math.floor(y - 0.05), Math.floor(z), 0) === 5 || collides(x, y, z, 0.6, 1.8)) continue;
+          P.x = x; P.y = y; P.z = z;
+          P.yaw = Math.atan2(-(packet.player.x - x), -(packet.player.z - z));
+          placed = true; break;
+        }
+        if (!placed) {
+          P.x = packet.player.x + 3.5; P.z = packet.player.z + 3.5;
+          ensureAround(P.x, P.z); P.y = surfaceY(P.x, P.z) + 0.05;
+        }
+        P.vx = P.vy = P.vz = 0; P.og = false; P.fallMax = P.y;
+        P.px = P.x; P.py = P.y; P.pz = P.z;
+        addItem(104, 1); addItem(102, 3);
+        say('Welt synchronisiert · eigener Spawn und eigenes Inventar bereit');
       }
-      if (profile) publishProfile(profile);
+      if (window.VoxelCraftSave) publishProfile(window.VoxelCraftSave.captureMultiplayerProfile());
       worldApplied = true;
       sentWorld = true;
       send(conn, { type: 'world-ack', seed: packet.seed | 0 });
@@ -200,7 +225,7 @@
       mob = { type: 'zombie', remotePeer: packet.id, remotePlayer: true, x: packet.p.x, y: packet.p.y, z: packet.p.z,
         vx: 0, vy: 0, vz: 0, hp: 20, cd: 0, wt: 0, dx: 0, dz: 0, og: false, hurt: 0, flee: 0,
         fleeX: 0, fleeZ: 0, hitH: false, yaw: 0, walk: 0, swing: 0, action: '', actionTimer: 0,
-        fuse: 0, shoot: 1, side: 1, angry: false };
+        fuse: 0, shoot: 1, side: 1, angry: false, moveAmount: 0, heldItem: 0 };
       remotes.set(packet.id, mob);
       mobs.push(mob);
     }
@@ -210,11 +235,15 @@
     mob.y += (p.y - mob.y) * blend;
     mob.z += (p.z - mob.z) * blend;
     mob.yaw += Math.atan2(Math.sin((Number.isFinite(p.yaw) ? p.yaw : 0) - mob.yaw), Math.cos((Number.isFinite(p.yaw) ? p.yaw : 0) - mob.yaw)) * blend;
-    mob.walk += Math.min(1, (p.walk || 0) / 4.3) * 0.22;
+    const speed = Number.isFinite(p.walk) ? Math.max(0, Math.min(1, p.walk / 6.6)) : 0;
+    mob.moveAmount += (speed - (mob.moveAmount || 0)) * 0.48;
+    mob.walk += speed * 0.35;
+    mob.heldItem = Number.isInteger(p.held) ? p.held : mob.heldItem || 0;
     mob.clientId = packet.clientId || mob.clientId || packet.id;
     mob.sprinting = !!p.sprinting;
     mob.sneaking = !!p.sneaking;
     mob.actionTimer = Math.max(0, (mob.actionTimer || 0) - 0.1);
+    mob.swing = Math.max(0, (mob.swing || 0) - 0.12);
     showPlayers();
   }
   function removeRemote(id) {
@@ -286,13 +315,17 @@
     }
     if (packet.type === 'pvp-hit') {
       const attacker = remotes.get(packet.id);
-      if (attacker && packet.target === clientId && state === 'play') {
+      const addressedToMe = packet.target === clientId || packet.target === localId();
+      const senderMatches = packet.id === conn.peer;
+      const fresh = Number.isFinite(packet.at) && Math.abs(Date.now() - packet.at) <= 5000;
+      if (senderMatches && fresh && attacker && addressedToMe && state === 'play') {
         const dx = P.x - attacker.x, dz = P.z - attacker.z, dist = Math.hypot(dx, dz);
         const facingX = -Math.sin(attacker.yaw), facingZ = -Math.cos(attacker.yaw);
         const facing = dist > 0.001 ? (facingX * dx + facingZ * dz) / dist : 1;
-        if (dist <= 3.8 && Math.abs(P.y - attacker.y) <= 2.2 && facing > 0.28 && (Date.now() - (lastPvpHit.get(packet.id) || 0)) > 350) {
+        if (dist <= 4.2 && Math.abs(P.y - attacker.y) <= 2.5 && facing > 0.02 && (Date.now() - (lastPvpHit.get(packet.id) || 0)) > 350) {
           lastPvpHit.set(packet.id, Date.now());
-          damagePlayer(3, 'Spielerangriff');
+          const damage = Number.isFinite(packet.damage) ? Math.max(1, Math.min(6, packet.damage)) : 3;
+          damagePlayer(damage, 'Spielerangriff');
           attacker.action = 'hit'; attacker.actionTimer = 0.62; attacker.swing = 1;
         }
       }
@@ -488,7 +521,7 @@
   function sendPlayerAction(action, target) {
     if (!peer || !links.size) return;
     if (action === 'pvp-hit') {
-      const packet = { type: 'pvp-hit', id: localId(), clientId, target, at: Date.now() };
+      const packet = { type: 'pvp-hit', id: localId(), clientId, target, damage: 3, at: Date.now() };
       if (role === 'host') broadcast(packet);
       else if (role === 'guest') for (const conn of links.values()) send(conn, packet);
       return;
@@ -551,7 +584,7 @@
           }
         }
         if (state === 'play') {
-          const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint, sneaking: !!(keys.ShiftLeft || keys.ShiftRight) } };
+          const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint, sneaking: !!(keys.ShiftLeft || keys.ShiftRight), held: inv[hot] ? inv[hot].id : 0 } };
           broadcast(packet);
           if (now - lastWorldStateAt >= 1000) {
             lastWorldStateAt = now;
@@ -560,7 +593,7 @@
         }
       }
     } else if (role === 'guest' && state === 'play') {
-      const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
+      const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint, sneaking: !!(keys.ShiftLeft || keys.ShiftRight), held: inv[hot] ? inv[hot].id : 0 } };
       for (const conn of links.values()) send(conn, packet);
     }
   }, 100);
