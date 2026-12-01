@@ -762,8 +762,8 @@ function step(dt) {
   let wx = f[0] * iz + r[0] * ix, wz = f[1] * iz + r[1] * ix; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   const sneak = keys.ShiftLeft || keys.ShiftRight, moving = l > 0;
   const staminaBefore = P.stam;
-  P.stamCd = Math.max(0, (P.stamCd || 0) - dt);
-  P.sprint = !sneak && iz > 0 && P.stam > 0 && P.stamCd <= 0 && (P.sprintKey || keys.ControlLeft);
+  P.stamCd = 0; // Sprint wird ab 20 Ausdauerpunkten wieder freigegeben.
+  P.sprint = !sneak && iz > 0 && P.stam >= 20 && (P.sprintKey || keys.ControlLeft);
   if (!moving || P.stam <= 0) P.sprint = false;
   let spd = sneak ? 1.8 : P.sprint ? 6.6 : 4.3;
   P.inWater = getB(Math.floor(P.x), Math.floor(P.y + 0.4), Math.floor(P.z), 0) === 5;
@@ -786,8 +786,8 @@ function step(dt) {
   P.hunger = Math.max(0, P.hunger - hdrain); P.thirst = Math.max(0, P.thirst - tdrain);
   if (W.rain && getB(Math.floor(P.x), Math.floor(P.y + 2), Math.floor(P.z), 0) === 0 && surfaceY(P.x, P.z) <= P.y + 2) P.thirst = Math.min(20, P.thirst + dt * 0.7);
   if (P.sprint) P.stam = Math.max(0, P.stam - 15 * dt);
-  else if (P.stamCd <= 0 && !(keys.Space && P.inWater)) P.stam = Math.min(maxStam(), P.stam + 12 * dt);
-  if (staminaBefore > 0 && P.stam <= 0) { P.stamCd = 20; P.sprint = false; note('Ausdauer erschöpft · Erholung 20 s'); }
+  else if (!(keys.Space && P.inWater)) P.stam = Math.min(maxStam(), P.stam + 12 * dt);
+  if (staminaBefore > 0 && P.stam <= 0) { P.stamCd = 0; P.sprint = false; note('Ausdauer leer · Sprint wieder ab 20 Punkten'); }
 
   if (P.hunger >= 15 && P.thirst >= 10 && P.hp < 20) P.hp = Math.min(20, P.hp + dt * 0.5);
   if (P.hunger <= 0 || P.thirst <= 0) { P.starve += dt; if (P.starve >= 2) { P.starve = 0; damagePlayer(1, P.hunger <= 0 ? 'Verhungert' : 'Verdurstet', true); } } else P.starve = 0;
@@ -1255,7 +1255,7 @@ function heldLabel() { const s = held(), e = $('held'); if (!s) { e.style.opacit
 let hudT = 0;
 function updateHUD() {
   const set = (cls, v, mx, txt) => { const b = document.querySelector('.bar.' + cls); b.firstElementChild.style.width = (100 * v / mx) + '%'; b.lastElementChild.textContent = txt; };
-  set('hp', P.hp, 20, 'Leben ' + Math.ceil(P.hp)); set('hu', P.hunger, 20, 'Hunger ' + Math.ceil(P.hunger)); set('th', P.thirst, 20, 'Durst ' + Math.ceil(P.thirst)); set('st', P.stam, maxStam(), P.stamCd > 0 ? 'Erholung ' + Math.ceil(P.stamCd) + ' s' : 'Ausdauer ' + Math.ceil(P.stam));
+  set('hp', P.hp, 20, 'Leben ' + Math.ceil(P.hp)); set('hu', P.hunger, 20, 'Hunger ' + Math.ceil(P.hunger)); set('th', P.thirst, 20, 'Durst ' + Math.ceil(P.thirst)); set('st', P.stam, maxStam(), P.stam < 20 ? 'Aufladen ' + Math.ceil(P.stam) + '/20' : 'Ausdauer ' + Math.ceil(P.stam));
   const ox = document.querySelector('.bar.ox'); ox.classList.toggle('hidden', P.o2 >= 10); set('ox', P.o2, 10, 'Luft ' + Math.ceil(P.o2));
   const biome = BIOMES[(getChunk(Math.floor(P.x) >> 4, Math.floor(P.z) >> 4) || { bm: [0] }).bm[(Math.floor(P.z) & 15) * 16 + (Math.floor(P.x) & 15)] || 0];
   const hh = Math.floor(((G.t * 24 + 6) % 24)), mm = Math.floor((((G.t * 24 + 6) % 24) - hh) * 60);
@@ -1396,7 +1396,7 @@ function frame(now) {
   if (state === 'menu') { if (menuReady) streamChunks(0.5, 0.5, 5, 8); }
   if (state !== 'menu') {
     if (state === 'play') { acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } autoT += dt; }
-    streamChunks(P.x, P.z, settings.rd, state === 'play' ? 7 : 3); remeshDirty();
+    streamChunks(P.x, P.z, settings.rd, state === 'play' ? 3 : 1.5); remeshDirty(1);
     if (uiDirty) { renderHot(); uiDirty = false; }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; updateHUD(); }
     if (state === 'play') { mapT -= dt; if (mapT <= 0) { mapT = 0.4; updateMap(); } }
