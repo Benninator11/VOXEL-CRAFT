@@ -270,3 +270,23 @@ test('A nearby player hit damages the receiving player', async ({ page }) => {
   expect(result.remoteClientId).toBe('attacker-client');
   expect(result.hp).toBe(17);
 });
+
+
+test('Multiplayer rejects invalid remote positions and exposes player limit', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/?test=1');
+  await page.waitForFunction(() => window.VoxelCraftMultiplayer && window.DEV);
+  const result = await page.evaluate(() => {
+    const peer = window.__mpPeers[0], handlers = {};
+    const conn = { peer: 'voxelcraft-bad-position', open: true,
+      on(event, fn) { (handlers[event] ||= []).push(fn); return this; },
+      emit(event, value) { for (const fn of handlers[event] || []) fn(value); },
+      send() {}, close() {} };
+    peer.emit('connection', conn); conn.emit('open');
+    conn.emit('data', { type: 'player', id: 'bad-peer', p: { x: NaN, y: 1, z: 2 } });
+    return { remote: window.DEV.mobs().some(m => m.remotePeer === 'bad-peer'), max: window.VoxelCraftMultiplayer.maxPlayers };
+  });
+  expect(result.remote).toBe(false);
+  expect(result.max).toBe(8);
+});
