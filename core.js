@@ -561,7 +561,9 @@ function pushWire(a, x0, y0, z0, x1, y1, z1, c) {
 }
 
 // ---------- Streaming ----------
-let spiral = [], spiralR = -1;
+// var ist hier absichtlich funktions-/global-hoisted: Der Streaming-Loop darf
+// bei frühem requestAnimationFrame-Aufruf niemals in einer let-TDZ landen.
+var spiral = [], spiralR = -1;
 function buildSpiral(R) { spiral = []; for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dz * dz <= R * R + 1) spiral.push([dx, dz, dx * dx + dz * dz]); spiral.sort((a, b) => a[2] - b[2]); spiralR = R; }
 let lastUnload = 0;
 function streamChunks(px, pz, rd, budgetMs) {
