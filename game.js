@@ -660,7 +660,17 @@ function attack() {
   const d = dirVec(), ex = P.x, ey = P.y + 1.62, ez = P.z, hit = raycast(ex, ey, ez, d[0], d[1], d[2], 4, true), maxT = hit ? Math.min(hit.t, 4) : 4;
   for (let t = 0.2; t < maxT; t += 0.1) {
     const x = ex + d[0] * t, y = ey + d[1] * t, z = ez + d[2] * t;
-    for (const m of mobs) { if (m.remotePeer) continue; const def = MOBS[m.type], hw = def.w / 2 + 0.1; if (Math.abs(x - m.x) < hw && Math.abs(z - m.z) < hw && y > m.y - 0.1 && y < m.y + def.h + 0.1) {
+    for (const m of mobs) {
+      if (m.remotePlayer) {
+        const hw = 0.42;
+        if (Math.abs(x - m.x) < hw && Math.abs(z - m.z) < hw && y > m.y && y < m.y + 1.8) {
+          sendPlayerAction('pvp-hit', m.remotePeer);
+          sfx('hit'); return true;
+        }
+        continue;
+      }
+      if (m.remotePeer) continue;
+      const def = MOBS[m.type], hw = def.w / 2 + 0.1; if (Math.abs(x - m.x) < hw && Math.abs(z - m.z) < hw && y > m.y - 0.1 && y < m.y + def.h + 0.1) {
       const sw = heldTool('sword') || heldTool('axe'), base = sw ? ITEMS[sw.id].pow : heldTool('pick') ? 2 : 1;
       hitMob(m, base * (1 + 0.1 * G.sk.dmg) * (sw && sw.e ? 1.3 : 1), P.x, P.z);
       if (sw) useTool(ITEMS[sw.id].tool); sfx('hit'); return true;
@@ -768,14 +778,20 @@ function step(dt) {
   let spd = sneak ? 1.8 : P.sprint ? 6.6 : 4.3;
   P.inWater = getB(Math.floor(P.x), Math.floor(P.y + 0.4), Math.floor(P.z), 0) === 5;
   P.head = getB(Math.floor(P.x), Math.floor(P.y + 1.62), Math.floor(P.z), 0) === 5;
-  if (P.inWater) spd *= 0.6;
-  const k = Math.min(1, dt * (P.og ? 12 : 3));
-  P.vx += (wx * spd - P.vx) * k; P.vz += (wz * spd - P.vz) * k;
-  if (keys.Space) {
-    if (P.inWater) { P.vy = Math.min(P.vy + 30 * dt, 3.2); P.stam = Math.max(0, P.stam - 4 * dt); }
-    else if (P.og) { P.vy = 8.6; }
+  if (P.inWater) {
+    // Schwimmen: mehr Kontrolle in alle Richtungen, sanfte Wasserträgheit.
+    spd = P.sprint ? 4.8 : 3.15;
+    if (sneak) P.vy -= 9 * dt; // Shift taucht ab.
+    else if (keys.Space) P.vy += 15 * dt; // Leertaste schwimmt nach oben.
+    else P.vy += (P.head ? 5.5 : 2.2) * dt; // leichter Auftrieb zur Oberfläche.
+    P.vy *= Math.max(0, 1 - dt * 1.35);
   }
-  P.vy -= (P.inWater ? 6 : 28) * dt; if (P.inWater && P.vy < -2.5) P.vy = -2.5; if (P.vy < -45) P.vy = -45;
+  const k = Math.min(1, dt * (P.og ? 12 : P.inWater ? 4.5 : 3));
+  P.vx += (wx * spd - P.vx) * k; P.vz += (wz * spd - P.vz) * k;
+  if (keys.Space && !P.inWater && P.og) P.vy = 8.6;
+  if (!P.inWater) P.vy -= 28 * dt;
+  if (P.inWater) P.vy = clamp(P.vy, -3.2, 4.2);
+  if (P.vy < -45) P.vy = -45;
   const wasG = P.og; moveBody(P, 0.6, 1.8, dt);
   if (!P.og && !P.inWater) P.fallMax = Math.max(P.fallMax, P.y); else if (P.inWater) P.fallMax = P.y;
   if (P.og && !wasG) { const fd = P.fallMax - P.y; if (fd > 3.5) damagePlayer(Math.floor(fd - 3), 'Sturz', true); }
