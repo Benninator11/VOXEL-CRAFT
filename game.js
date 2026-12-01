@@ -873,11 +873,23 @@ function drawMob(dyn, m) {
   };
   const t = m.type;
   if (t === 'zombie' || t === 'boss') {
-    const k = d.h / 1.8, sk = [0.2, 0.45, 0.62], pants = [0.22, 0.22, 0.5], skin = d.col;
-    L(-0.3, 0, -0.15 + sw * 0.3, 0, 0.7, 0.15 + sw * 0.3, pants, k); L(0, 0, -0.15 - sw * 0.3, 0.3, 0.7, 0.15 - sw * 0.3, pants, k);
-    L(-0.3, 0.7, -0.15, 0.3, 1.4, 0.15, sk, k); L(-0.25, 1.4, -0.25, 0.25, 1.9 - 0.1, 0.25, skin, k);
-    L(-0.17, 1.58, 0.25, -0.05, 1.66, 0.27, [0.02, 0.02, 0.02], k); L(0.05, 1.58, 0.25, 0.17, 1.66, 0.27, [0.02, 0.02, 0.02], k);
-    L(-0.55, 1.1, 0.0, -0.3, 1.4, 0.65, skin, k); L(0.3, 1.1, 0.0, 0.55, 1.4, 0.65, skin, k);
+    const k = d.h / 1.8;
+    const player = !!m.remotePlayer;
+    const sk = player ? [0.18, 0.42, 0.68] : [0.2, 0.45, 0.62];
+    const pants = player ? [0.12, 0.19, 0.28] : [0.22, 0.22, 0.5];
+    const skin = player ? [0.82, 0.62, 0.43] : d.col;
+    const action = player && m.actionTimer > 0 ? m.action : '';
+    const armLift = action === 'eat' || action === 'drink' ? 0.38 * Math.min(1, m.actionTimer * 2) : 0;
+    const armReach = action === 'hit' || action === 'break' || action === 'place' ? 0.34 * Math.min(1, m.actionTimer * 2) : 0;
+    const legSwing = m.sneaking ? 0.45 : m.sprinting ? 1.35 : 1;
+    L(-0.3, 0, -0.15 + sw * 0.3 * legSwing, 0, 0.7, 0.15 + sw * 0.3 * legSwing, pants, k);
+    L(0, 0, -0.15 - sw * 0.3 * legSwing, 0.3, 0.7, 0.15 - sw * 0.3 * legSwing, pants, k);
+    L(-0.3, 0.7, -0.15, 0.3, 1.4, 0.15, sk, k);
+    L(-0.25, 1.4, -0.25, 0.25, 1.9 - 0.1, 0.25, skin, k);
+    L(-0.17, 1.58, 0.25, -0.05, 1.66, 0.27, [0.02, 0.02, 0.02], k);
+    L(0.05, 1.58, 0.25, 0.17, 1.66, 0.27, [0.02, 0.02, 0.02], k);
+    L(-0.55 - armReach * 0.25, 1.1 + armLift + armReach, 0.0, -0.3, 1.4 + armLift + armReach, 0.65, skin, k);
+    L(0.3, 1.1 + armLift, 0.0, 0.55 + armReach, 1.4 + armLift, 0.65 + armReach, skin, k);
   } else if (t === 'skeleton') {
     const b = d.col;
     L(-0.2, 0, -0.08 + sw * 0.25, -0.02, 0.7, 0.08 + sw * 0.25, b); L(0.02, 0, -0.08 - sw * 0.25, 0.2, 0.7, 0.08 - sw * 0.25, b);
