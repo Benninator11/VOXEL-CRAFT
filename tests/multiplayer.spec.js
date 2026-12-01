@@ -1,5 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
+// PeerJS room controls live in the desktop main-menu flow. Mobile's dedicated
+// Playwright project covers touch input and survival controls separately.
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile-chromium', 'PeerJS UI regression suite runs in desktop Chromium.');
+});
+
 const fakePeer = `
 (() => {
   class FakeConnection {
