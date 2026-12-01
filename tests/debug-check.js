@@ -62,8 +62,8 @@ const checks = [
     ['mobile dive control exists', () => files.html.includes('id="touchDive"') && files.html.includes('.touch-btn.dive')],
     ['multiplayer script cache token is current', () => files.html.includes('multiplayer.js?v=28')],
     ['service worker cache is refreshed', () => files.sw.includes('voxel-v41')],
-    ['water and mining browser regressions are present', () => files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks')],
-    ['multiplayer regression suite covers avatar, mob, block and clock sync', () => ['Guest restores the host avatar', 'authoritative mob snapshots', 'remote block edits', 'Guest clock follows the host'].every(s => files.multiplayerTests.includes(s))]
+    ['water, mob swimming and mining browser regressions are present', () => files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
+    ['multiplayer regression suite covers avatar, mob, block and clock sync', () => ['Guest restores the host avatar', 'authoritative mob snapshots', 'Guest applies host mob snapshots', 'remote block edits', 'Guest clock follows the host'].every(s => files.multiplayerTests.includes(s))]
   ],
   [
     ['remote player movement and action packets are handled', () => files.multi.includes("packet.type === 'action'") && files.multi.includes("mob.remotePlayer: true") === false && files.multi.includes('remotePlayer: true') && files.multi.includes("packet.type === 'player'")],
