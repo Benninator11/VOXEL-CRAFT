@@ -109,7 +109,7 @@ test('Legacy six-character room code remains joinable', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
   await page.goto('/');
-  await expect(page.locator('#mpStatus')).toContainText('PeerJS-Client v20');
+  await expect(page.locator('#mpStatus')).toContainText('PeerJS-Client v21');
   await page.locator('#mpRoom').fill('YA6EGC');
   await page.locator('#mpJoin').click();
   await expect(page.locator('#mpStatus')).toContainText('Datenkanal offen');
@@ -175,4 +175,40 @@ test('Host collects guest profile for multiplayer archive', async ({ page }) => 
   expect(archive.playerIds).toContain('guest-device');
   expect(archive.room).toMatch(/^[A-Z0-9]{8}$/);
   expect(archive.role).toBe('host');
+});
+
+test('Guest connected in host menu receives world after host starts it', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', route =>
+    route.fulfill({ status: 200, contentType: 'application/javascript', body: fakePeer }));
+  await page.goto('/');
+  await page.locator('#mpHost').click();
+  await expect(page.locator('#mpStatus')).toContainText('Raum bereit');
+  await page.evaluate(() => {
+    const peer = window.__mpPeers[0];
+    const handlers = {};
+    const conn = {
+      peer: 'voxelcraft-test-guest', open: true, sent: [],
+      on(event, fn) { (handlers[event] ||= []).push(fn); return this; },
+      emit(event, value) { for (const fn of handlers[event] || []) fn(value); },
+      send(packet) { this.sent.push(packet); },
+      close() { this.open = false; this.emit('close'); }
+    };
+    peer.emit('connection', conn);
+    conn.emit('open');
+    conn.emit('data', { type: 'hello', clientId: 'test-guest', profile: null });
+    window.__worldTestConnection = conn;
+  });
+  await expect.poll(() => page.evaluate(() =>
+    window.__worldTestConnection.sent.some(packet => packet.type === 'waiting')
+  )).toBe(true);
+  await page.evaluate(() => {
+    DEV.G.worldSpawn = { x: 0, z: 0 };
+    DEV.set('play');
+  });
+  await expect.poll(() => page.evaluate(() =>
+    window.__worldTestConnection.sent.some(packet => packet.type === 'world')
+  ), { timeout: 6000 }).toBe(true);
+  const world = await page.evaluate(() => window.__worldTestConnection.sent.find(packet => packet.type === 'world'));
+  expect(world.player).toBeTruthy();
+  expect(typeof world.seed).toBe('number');
 });
