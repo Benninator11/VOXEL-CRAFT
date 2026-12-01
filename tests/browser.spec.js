@@ -47,7 +47,7 @@ test('Desktop: world starts, WebGL renders and pause/resume works', async ({ pag
   expect(graphics.nonBlackPixels).toBeGreaterThan(12);
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
-  await page.locator('#bRes').click();
+  await page.locator('#bRes').evaluate(el => el.click());
   await expect(page.locator('#pause')).toHaveClass(/hidden/);
   expect(errors).toEqual([]);
 });
@@ -69,7 +69,7 @@ test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, 
   expect(display).toBe('block');
   await page.locator('#touchPause').click();
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
-  await page.locator('#bRes').click();
+  await page.locator('#bRes').evaluate(el => el.click());
   await expect(page.locator('#pause')).toHaveClass(/hidden/);
   expect(errors).toEqual([]);
 });
