@@ -1413,6 +1413,24 @@ addEventListener('wheel', (e) => { if (state !== 'play') return; hot = (hot + (e
 if (TOUCH_DEVICE) {
   document.documentElement.classList.add('touch-device');
   const pad = $('movePad'), stick = $('moveStick'), look = $('lookPad');
+  const inventoryButton = $('touchInv'), hotbarElement = $('hot');
+  const positionTouchInventory = () => {
+    if (!inventoryButton || !hotbarElement) return;
+    const bar = hotbarElement.getBoundingClientRect();
+    const width = inventoryButton.offsetWidth || 72;
+    const margin = 10, beside = bar.right + 8;
+    if (beside + width <= innerWidth - margin) {
+      inventoryButton.style.setProperty('left', beside + 'px', 'important');
+      inventoryButton.style.setProperty('right', 'auto', 'important');
+      inventoryButton.style.setProperty('bottom', Math.max(6, innerHeight - bar.bottom + (bar.height - (inventoryButton.offsetHeight || 72)) / 2) + 'px', 'important');
+    } else {
+      inventoryButton.style.setProperty('left', 'auto', 'important');
+      inventoryButton.style.setProperty('right', margin + 'px', 'important');
+      inventoryButton.style.setProperty('bottom', Math.max(72, innerHeight - bar.top + 6) + 'px', 'important');
+    }
+  };
+  requestAnimationFrame(() => requestAnimationFrame(positionTouchInventory));
+  addEventListener('resize', positionTouchInventory);
   let moveId = null, lookId = null, moveRect = null, lookX = 0, lookY = 0, moveX = 0, moveY = 0, sprintToggle = false;
   const resetMove = () => {
     moveId = null; moveX = moveY = 0; touchAxisX = touchAxisY = 0;
