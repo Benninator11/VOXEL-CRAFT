@@ -1431,6 +1431,7 @@ if (TOUCH_DEVICE) {
   };
   requestAnimationFrame(() => requestAnimationFrame(positionTouchInventory));
   addEventListener('resize', positionTouchInventory);
+  if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(positionTouchInventory)).observe(hotbarElement);
   let moveId = null, lookId = null, moveRect = null, lookX = 0, lookY = 0, moveX = 0, moveY = 0, sprintToggle = false;
   const resetMove = () => {
     moveId = null; moveX = moveY = 0; touchAxisX = touchAxisY = 0;
