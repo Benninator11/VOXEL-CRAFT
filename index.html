@@ -191,6 +191,54 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
  #touchActions{transform:none!important;bottom:max(28px,calc(env(safe-area-inset-bottom) + 24px))!important}
 }
 
+
+/* Touch HUD v11: extra-large controls, pause menu at upper-left, inventory beside hotbar. */
+@media (pointer:coarse){
+ #movePad{width:clamp(124px,15vw,150px)!important;height:clamp(124px,15vw,150px)!important}
+ #moveStick{width:46%;height:46%}
+ #touchActions{
+  width:326px!important;height:286px!important;
+  right:max(14px,env(safe-area-inset-right))!important;
+  bottom:max(30px,calc(env(safe-area-inset-bottom) + 24px))!important;
+  transform:none!important;filter:drop-shadow(0 4px 11px #0009)
+ }
+ #touchActions .touch-btn{
+  width:72px!important;height:72px!important;min-width:72px!important;min-height:72px!important;
+  font-size:23px!important;border-width:2px!important
+ }
+ #touchActions .touch-btn.jump{right:234px!important;bottom:204px!important;font-size:32px!important}
+ #touchActions .touch-btn.map{right:156px!important;left:auto!important;top:auto!important;bottom:204px!important;font-size:13px!important}
+ #touchActions .touch-btn.attack{right:234px!important;bottom:116px!important}
+ #touchActions .touch-btn.place{right:156px!important;bottom:116px!important}
+ #touchActions .touch-btn.use{right:78px!important;bottom:116px!important;font-size:22px!important}
+ #touchActions .touch-btn.sprint{right:0!important;left:auto!important;bottom:116px!important;font-size:13px!important}
+ #touchActions .touch-btn.hotprev{right:156px!important;left:auto!important;bottom:18px!important;width:62px!important;height:62px!important;font-size:30px!important}
+ #touchActions .touch-btn.hotnext{right:78px!important;left:auto!important;bottom:18px!important;width:62px!important;height:62px!important;font-size:30px!important}
+ #touchControls>.touch-btn.pause{
+  position:absolute!important;left:max(16px,env(safe-area-inset-left))!important;top:max(16px,env(safe-area-inset-top))!important;
+  right:auto!important;bottom:auto!important;width:76px!important;height:76px!important;min-width:76px!important;min-height:76px!important;
+  font-size:28px!important;z-index:20!important;background:linear-gradient(145deg,#687b5ddd,#243326ee)!important
+ }
+ #touchControls>.touch-btn.inv{
+  position:absolute!important;left:calc(50% + 250px)!important;bottom:max(7px,env(safe-area-inset-bottom))!important;
+  right:auto!important;top:auto!important;width:74px!important;height:74px!important;min-width:74px!important;min-height:74px!important;
+  font-size:16px!important;z-index:20!important;background:linear-gradient(145deg,#65745cdd,#28352ddd)!important
+ }
+}
+@media (orientation:landscape) and (pointer:coarse){
+ #movePad{width:136px!important;height:136px!important;bottom:max(18px,env(safe-area-inset-bottom))!important}
+ #touchActions{bottom:max(28px,calc(env(safe-area-inset-bottom) + 22px))!important}
+}
+@media (max-width:760px) and (pointer:coarse){
+ #touchActions{transform:scale(.88)!important;transform-origin:bottom right!important;right:5px!important;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px))!important}
+ #touchControls>.touch-btn.inv{
+  left:auto!important;right:max(12px,env(safe-area-inset-right))!important;bottom:max(82px,calc(env(safe-area-inset-bottom) + 76px))!important;
+  width:64px!important;height:64px!important;min-width:64px!important;min-height:64px!important
+ }
+ #touchControls>.touch-btn.pause{width:68px!important;height:68px!important;min-width:68px!important;min-height:68px!important}
+ #movePad{width:clamp(112px,28vw,132px)!important;height:clamp(112px,28vw,132px)!important}
+}
+
 /* World import/export controls */
 .world-files{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:min(410px,90vw);margin-top:8px}
 .world-files button{min-width:0;font-size:13px;padding:9px 5px}.world-files.multiplayer-files{grid-template-columns:1fr;margin-top:5px}.world-files.multiplayer-files button{border-color:#85bb70;background:linear-gradient(180deg,#526f4b,#273c27);color:#e8ffcf}
@@ -207,14 +255,14 @@ canvas#gl,button,.slot{touch-action:manipulation}
  <div id="touchControls" aria-label="Touch-Steuerung">
   <div id="movePad" aria-label="Bewegen"><div class="pad-ring"></div><div id="moveStick"></div><span class="pad-label">MOVE</span></div>
   <div id="lookPad" aria-label="Kamera bewegen"></div>
+  <button id="touchPause" class="touch-btn pause" aria-label="Pause, Menü und Einstellungen" title="Pause · Menü & Einstellungen">Ⅱ</button>
+  <button id="touchInv" class="touch-btn inv" aria-label="Inventar" title="Inventar & Handwerk">INV</button>
   <div id="touchActions">
    <button id="touchJump" class="touch-btn jump" aria-label="Springen">↑</button>
-   <button id="touchPause" class="touch-btn pause" aria-label="Pause">Ⅱ</button>
    <button id="touchMap" class="touch-btn map" aria-label="Karte">MAP</button>
    <button id="touchAttack" class="touch-btn attack" aria-label="Angreifen">⚔</button>
    <button id="touchPlace" class="touch-btn place" aria-label="Block platzieren">▣</button>
    <button id="touchUse" class="touch-btn use" aria-label="Interagieren">F</button>
-   <button id="touchInv" class="touch-btn inv" aria-label="Inventar">INV</button>
    <button id="touchSprint" class="touch-btn sprint" aria-label="Sprint umschalten">RUN</button>
    <button id="touchHotPrev" class="touch-btn hotprev" aria-label="Vorheriger Gegenstand">‹</button>
    <button id="touchHotNext" class="touch-btn hotnext" aria-label="Nächster Gegenstand">›</button>
@@ -263,6 +311,6 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="core.js"></script>
 <script src="game.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
-<script src="multiplayer.js?v=25"></script>
+<script src="multiplayer.js?v=26"></script>
 </body>
 </html>

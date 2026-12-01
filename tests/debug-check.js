@@ -53,8 +53,10 @@ const checks = [
     ['host synchronizes day and weather', () => files.multi.includes("type: 'world-state'") && files.multi.includes("packet.type === 'world-state'")],
     ['player action browser test exists', () => files.multiplayerTests.includes('Player actions are relayed and animate the remote player')],
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v22 bereit')],
-    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=25')],
-    ['service worker cache is v29', () => files.sw.includes('voxel-v34')],
+    ['touch HUD places pause in upper-left and inventory by hotbar', () => files.html.includes('id="touchControls"') && files.html.indexOf('id="touchPause"') < files.html.indexOf('id="touchActions"') && files.html.indexOf('id="touchInv"') < files.html.indexOf('id="touchActions"') && files.html.includes('left:calc(50% + 250px)') && files.html.includes('Pause, Menü und Einstellungen')],
+    ['touch controls use enlarged 72px action buttons', () => files.html.includes('width:72px!important;height:72px!important') && files.html.includes('width:76px!important;height:76px!important')],
+    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=26')],
+    ['service worker cache is v29', () => files.sw.includes('voxel-v35')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
