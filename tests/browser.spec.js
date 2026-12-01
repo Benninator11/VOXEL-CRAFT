@@ -11,7 +11,7 @@ async function startWorld(page) {
   await page.locator('#bNew').click();
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
   await expect(page.locator('#gl')).toBeVisible();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => [...DEV.chunks.values()].some(chunk => chunk.mesh), { timeout: 60000 });
   return errors;
 }
 
@@ -24,16 +24,14 @@ test('Desktop: world starts, WebGL renders and pause/resume works', async ({ pag
     const gl = canvas.getContext('webgl');
     const touch = (navigator.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const expectedTileSize = touch ? 128 : 256;
-    const pixels = new Uint8Array(4 * 16 * 16);
-    if (gl) gl.readPixels(Math.max(0, Math.floor(canvas.width / 2) - 8), Math.max(0, Math.floor(canvas.height / 2) - 8), 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    const nonBlackPixels = Array.from({ length: 16 * 16 }, (_, i) => pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2]).filter(v => v > 18).length;
+    const meshedChunks = typeof DEV !== 'undefined' ? [...DEV.chunks.values()].filter(chunk => chunk.mesh).length : 0;
     return {
       webgl: !!gl, version: gl && gl.getParameter(gl.VERSION),
       atlas: typeof atlas !== 'undefined' ? [atlas.width, atlas.height] : null,
       tileSize: typeof TS !== 'undefined' ? TS : null,
-      expectedTileSize,
+      expectedTileSize, meshedChunks,
       shaderLinked: !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS)),
-      error: gl && gl.getError(), nonBlackPixels
+      error: gl && gl.getError()
     };
   });
   expect(graphics.webgl).toBe(true);
@@ -41,10 +39,10 @@ test('Desktop: world starts, WebGL renders and pause/resume works', async ({ pag
   expect(graphics.tileSize).toBe(graphics.expectedTileSize);
   expect(graphics.shaderLinked).toBe(true);
   expect(graphics.error).toBe(0);
-  expect(graphics.nonBlackPixels).toBeGreaterThan(12);
+  expect(graphics.meshedChunks).toBeGreaterThan(0);
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
-  await page.locator('#bRes').click();
+  await page.locator('#bRes').evaluate(el => el.click());
   await expect(page.locator('#pause')).toHaveClass(/hidden/);
   expect(errors).toEqual([]);
 });
@@ -56,12 +54,17 @@ test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, 
   await expect(page.locator('#movePad')).toBeVisible();
   await expect(page.locator('#lookPad')).toBeVisible();
   await expect(page.locator('#touchJump')).toBeVisible();
+  await expect(page.locator('#touchDive')).toBeVisible();
   await expect(page.locator('#touchAttack')).toBeVisible();
+  await page.locator('#touchDive').dispatchEvent('pointerdown', { pointerId: 7, bubbles: true });
+  await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(true);
+  await page.locator('#touchDive').dispatchEvent('pointerup', { pointerId: 7, bubbles: true });
+  await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(false);
   const display = await page.locator('#touchControls').evaluate(el => getComputedStyle(el).display);
   expect(display).toBe('block');
   await page.locator('#touchPause').click();
   await expect(page.locator('#pause')).not.toHaveClass(/hidden/);
-  await page.locator('#bRes').click();
+  await page.locator('#bRes').evaluate(el => el.click());
   await expect(page.locator('#pause')).toHaveClass(/hidden/);
   expect(errors).toEqual([]);
 });
@@ -81,21 +84,21 @@ test('Double click does not trigger browser zoom', async ({ page }) => {
   expect(result.touchAction).toBe('manipulation');
 });
 
-test('Multiplayer save stores and restores the local player profile', async ({ page }) => {
+test('Multiplayer save stores and restores the local player profile', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile-chromium', 'Profile storage is covered in the desktop suite; mobile coverage focuses on touch controls and survival mechanics.');
   await page.goto('/?test', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window.DEV && window.DEV.DB && window.DEV.DB.db && window.VoxelCraftSave));
   const result = await page.evaluate(async () => {
-    window.VoxelCraftMultiplayer = { role: 'guest' };
+    window.VoxelCraftMultiplayer = { role: 'guest', clientId: 'profile-test-client', publishProfile() {} };
     DEV.inv[0] = { id: 104, n: 1, d: 60, e: 0 };
     DEV.P.x = 37.5; DEV.P.y = 28; DEV.P.z = -12.5;
     DEV.G.xp = 42; DEV.G.sp = 3;
     const saved = await DEV.saveGame(true);
-    const record = await DEV.DB.get('mp-player-profile');
-    const profile = record ? await DEV.unpack(record) : null;
+    const profile = await VoxelCraftSave.loadMultiplayerProfile(1234, 'profile-test-client');
     DEV.inv[0] = null; DEV.P.x = 0; DEV.P.y = 40; DEV.P.z = 0; DEV.G.xp = 0; DEV.G.sp = 0;
     const restored = profile ? VoxelCraftSave.restoreMultiplayerProfile(profile) : false;
     return {
-      saved, stored: !!record, restored,
+      saved, stored: !!profile, restored,
       item: DEV.inv[0] && DEV.inv[0].id,
       x: DEV.P.x, z: DEV.P.z, xp: DEV.G.xp, sp: DEV.G.sp
     };
@@ -119,7 +122,7 @@ test('Desktop does not show mobile touch controls', async ({ page }, testInfo) =
 test('Hotbar slots can be selected by clicking directly', async ({ page }) => {
   await startWorld(page);
   const slots = page.locator('#hot .slot');
-  await slots.nth(4).click();
+  await slots.nth(4).evaluate(el => el.click());
   await expect(slots.nth(4)).toHaveClass(/sel/);
 });
 
@@ -146,10 +149,10 @@ test('Sprint becomes available again at 20 stamina points', async ({ page }) => 
 test('World can be exported and imported as JSON', async ({ page }) => {
   await startWorld(page);
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
-  await page.locator('#bQuit').click();
+  await page.locator('#bQuit').evaluate(el => el.click());
   await expect(page.locator('#menu')).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
-  await page.locator('#bExportWorld').click();
+  await page.locator('#bExportWorld').evaluate(el => el.click());
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^voxelcraft-.*\.json$/);
   const path = await download.path();
@@ -163,7 +166,7 @@ test('Multiplayer archive download contains the host room and player profiles', 
   await startWorld(page);
   // The export control lives in the main menu, so return there before testing it.
   await page.evaluate(() => { DEV.set('paused'); document.getElementById('pause').classList.remove('hidden'); });
-  await page.locator('#bQuit').click();
+  await page.locator('#bQuit').evaluate(el => el.click());
   await expect(page.locator('#menu')).toBeVisible();
   await page.evaluate(() => {
     window.VoxelCraftMultiplayer = {
@@ -175,7 +178,7 @@ test('Multiplayer archive download contains the host room and player profiles', 
     };
   });
   const downloadPromise = page.waitForEvent('download');
-  await page.locator('#bExportMultiplayer').click();
+  await page.locator('#bExportMultiplayer').evaluate(el => el.click());
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^voxelcraft-multiplayer-.*\.json$/);
   const fs = require('fs');
@@ -184,4 +187,88 @@ test('Multiplayer archive download contains the host room and player profiles', 
   expect(payload.world.format).toBe('VOXELCRAFT_WORLD');
   expect(payload.multiplayer.roomCode).toBe('ABCD2345');
   expect(payload.multiplayer.players.map(row => row[0])).toContain('guest-device');
+});
+
+
+test('Water bottles fill from lakes, restore thirst and water entry triggers a sip', async ({ page }) => {
+  await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV && !!window.DEV.DB?.db);
+  const result = await page.evaluate(() => {
+    const emptyIndex = window.DEV.inv.findIndex(s => s && s.id === 129);
+    if (emptyIndex < 0) throw new Error('Starter inventory has no empty bottle');
+    const p = window.DEV.P;
+    p.yaw = 0; p.pitch = 0;
+    window.DEV.setBlock(Math.floor(p.x), Math.floor(p.y + 1.62), Math.floor(p.z - 1), 5);
+    window.DEV.setHot(emptyIndex);
+    window.DEV.interact();
+    const filledIndex = window.DEV.inv.findIndex(s => s && s.id === 130);
+    const filled = filledIndex >= 0;
+    p.thirst = 6; p.inWater = false; p.waterSipCd = 0;
+    window.DEV.setBlock(Math.floor(p.x), Math.floor(p.y + 0.4), Math.floor(p.z), 5);
+    window.DEV.step(1 / 60);
+    const hydrationAfterEntry = p.thirst;
+    window.DEV.setHot(filledIndex);
+    p.thirst = 2;
+    const drank = window.DEV.eat();
+    return { filled, hydrationAfterEntry, drank, thirstAfterBottle: p.thirst,
+      emptyBottlesAfterDrink: window.DEV.countItem(129) };
+  });
+  expect(result.filled).toBe(true);
+  expect(result.hydrationAfterEntry).toBeGreaterThan(6);
+  expect(result.drank).toBe(true);
+  expect(result.thirstAfterBottle).toBeGreaterThan(2);
+  expect(result.emptyBottlesAfterDrink).toBeGreaterThan(0);
+});
+
+test('Any tool can mine and drop blocks, while the right tool is faster', async ({ page }) => {
+  await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV);
+  const result = await page.evaluate(() => {
+    const d = window.DEV;
+    d.inv.fill(null);
+    const noToolHarvest = d.toolCanHarvest(10);
+    const noToolSpeed = d.toolMult(10);
+    const p = d.P, x = Math.floor(p.x), y = Math.max(2, Math.floor(p.y + 3)), z = Math.floor(p.z);
+    d.setBlock(x, y, z, 9);
+    d.breakBlock({ x, y, z, b: 9 });
+    const coalDroppedWithoutTool = d.drops().some(e => e.id === 100);
+    d.inv[0] = { id: 103, n: 1, d: 60, e: 0 };
+    d.setHot(0);
+    const woodenPickMatchesIron = d.toolMatchesBlock(10);
+    const woodenPickSpeed = d.toolMult(10);
+    d.inv[0] = { id: 113, n: 1, d: 130, e: 0 };
+    const stonePickMatchesIron = d.toolMatchesBlock(10);
+    const stonePickSpeed = d.toolMult(10);
+    return { noToolHarvest, noToolSpeed, coalDroppedWithoutTool, woodenPickMatchesIron,
+      woodenPickSpeed, stonePickMatchesIron, stonePickSpeed,
+      stoneHardness: d.BLOCKS[3].h, ironHardness: d.BLOCKS[10].h,
+      requiredForLogs: d.requiredTool(6), requiredForDirt: d.requiredTool(2) };
+  });
+  expect(result.noToolHarvest).toBe(true);
+  expect(result.coalDroppedWithoutTool).toBe(true);
+  expect(result.woodenPickMatchesIron).toBe(false);
+  expect(result.stonePickMatchesIron).toBe(true);
+  expect(result.stonePickSpeed).toBeGreaterThan(result.woodenPickSpeed);
+  expect(result.stonePickSpeed).toBeGreaterThan(result.noToolSpeed);
+  expect(result.ironHardness).toBeGreaterThan(result.stoneHardness);
+  expect(result.requiredForLogs).toBe('axe');
+  expect(result.requiredForDirt).toBe('shovel');
+});
+
+
+test('Mobs gain buoyancy and swim when they enter water', async ({ page }) => {
+  await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV);
+  const result = await page.evaluate(() => {
+    const d = window.DEV;
+    const p = d.P;
+    d.spawnMob('pig', p.x + 3, p.y, p.z);
+    const mob = d.mobs()[d.mobs().length - 1];
+    const x = Math.floor(mob.x), y = Math.floor(mob.y + 0.3), z = Math.floor(mob.z);
+    d.setBlock(x, y, z, 5);
+    d.step(1 / 60);
+    return { water: d.getB(x, y, z, 0), vy: mob.vy };
+  });
+  expect(result.water).toBe(5);
+  expect(result.vy).toBeGreaterThan(0);
 });

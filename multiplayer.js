@@ -10,6 +10,9 @@
   const PING_TIMEOUT_MS = 9000;
   const links = new Map();
   const remotes = new Map();
+  const remoteMobs = new Map();
+  let nextMobNetId = 1, mobStateSeq = 0, lastMobStateAt = 0;
+  const MOB_STATE_INTERVAL = 250, WORLD_STATE_INTERVAL = 250;
   const lastPvpHit = new Map();
   const pingSentAt = new Map();
   const peerLatency = new Map();
@@ -134,6 +137,7 @@
     return {
       type: 'world', seed: SEED, seedStr: G.seedStr,
       spawn: G.worldSpawn || { x: P.x, z: P.z },
+      time: G.t, rain: !!W.rain, weatherTimer: W.timer,
       player: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch },
       edits: [...allEdits.entries()], playerProfiles: [...playerProfiles.entries()]
     };
@@ -173,6 +177,9 @@
       G.seedStr = String(packet.seedStr || packet.seed);
       for (const [key, edits] of packet.edits || []) allEdits.set(key, edits);
       begin(true);
+      G.t = Number.isFinite(packet.time) ? ((packet.time % 1) + 1) % 1 : G.t;
+      W.rain = typeof packet.rain === 'boolean' ? packet.rain : false;
+      W.timer = Number.isFinite(packet.weatherTimer) ? Math.max(0, Math.min(600, packet.weatherTimer)) : W.timer;
       G.worldSpawn = packet.spawn || { x: packet.player.x, z: packet.player.z };
       ensureAround(packet.player.x, packet.player.z);
       Object.assign(P, packet.player);
@@ -239,12 +246,81 @@
     mob.moveAmount += (speed - (mob.moveAmount || 0)) * 0.48;
     mob.walk += speed * 0.35;
     mob.heldItem = Number.isInteger(p.held) ? p.held : mob.heldItem || 0;
+    if (!mobs.includes(mob)) mobs.push(mob); // resetState() kann die sichtbare Liste beim Weltbeitritt geleert haben.
     mob.clientId = packet.clientId || mob.clientId || packet.id;
     mob.sprinting = !!p.sprinting;
     mob.sneaking = !!p.sneaking;
     mob.actionTimer = Math.max(0, (mob.actionTimer || 0) - 0.1);
     mob.swing = Math.max(0, (mob.swing || 0) - 0.12);
     showPlayers();
+  }
+  function localPlayerPacket() {
+    return { type: 'player', id: localId(), clientId, p: {
+      x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch,
+      walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint,
+      sneaking: !!(keys.ShiftLeft || keys.ShiftRight), held: inv[hot] ? inv[hot].id : 0
+    } };
+  }
+  function sendPlayerRoster(conn) {
+    if (role !== 'host' || state !== 'play' || !conn || !conn.open) return;
+    send(conn, localPlayerPacket());
+    for (const mob of remotes.values()) {
+      if (!mob || !mob.remotePlayer || !mob.remotePeer || mob.remotePeer === conn.peer) continue;
+      send(conn, { type: 'player', id: mob.remotePeer, clientId: mob.clientId || mob.remotePeer, p: {
+        x: mob.x, y: mob.y, z: mob.z, yaw: mob.yaw || 0, pitch: 0,
+        walk: Math.max(0, Math.min(6.6, (mob.moveAmount || 0) * 6.6)),
+        sprinting: !!mob.sprinting, sneaking: !!mob.sneaking, held: mob.heldItem || 0
+      } });
+    }
+  }
+  function makeMobSnapshot() {
+    const rows = [];
+    for (const mob of mobs) {
+      if (!mob || mob.remotePeer || mob.remotePlayer || !MOBS[mob.type]) continue;
+      if (!Number.isSafeInteger(mob.netId)) mob.netId = nextMobNetId++;
+      rows.push({ id: mob.netId, type: mob.type, x: mob.x, y: mob.y, z: mob.z,
+        yaw: mob.yaw || 0, walk: mob.walk || 0, hp: mob.hp, hurt: mob.hurt || 0,
+        fuse: mob.fuse || 0, angry: !!mob.angry, side: mob.side || 1, shoot: mob.shoot || 0 });
+    }
+    return { type: 'mob-state', seq: ++mobStateSeq, mobs: rows };
+  }
+  function applyMobSnapshot(packet) {
+    if (role !== 'guest' || !Array.isArray(packet.mobs)) return;
+    const seen = new Set();
+    for (const row of packet.mobs.slice(0, 64)) {
+      if (!row || !Number.isSafeInteger(row.id) || row.id < 1 || !MOBS[row.type] ||
+          ![row.x, row.y, row.z].every(Number.isFinite) ||
+          Math.abs(row.x) > 1000000 || Math.abs(row.y) > 1000000 || Math.abs(row.z) > 1000000) continue;
+      const key = String(row.id); seen.add(key);
+      let mob = remoteMobs.get(key);
+      if (!mob) {
+        mob = { type: row.type, x: row.x, y: row.y, z: row.z, vx: 0, vy: 0, vz: 0,
+          hp: MOBS[row.type].hp, cd: 0, wt: 0, dx: 0, dz: 0, og: false, hurt: 0,
+          flee: 0, fleeX: 0, fleeZ: 0, hitH: false, yaw: row.yaw || 0, walk: row.walk || 0,
+          fuse: 0, shoot: 0, side: 1, angry: false, remotePeer: 'mob:' + key,
+          remoteNetworkMob: true, netId: row.id };
+        remoteMobs.set(key, mob);
+        mobs.push(mob);
+      } else {
+        const blend = mobs.includes(mob) ? 0.48 : 1;
+        if (!mobs.includes(mob)) mobs.push(mob);
+        mob.x += (row.x - mob.x) * blend;
+        mob.y += (row.y - mob.y) * blend;
+        mob.z += (row.z - mob.z) * blend;
+        mob.yaw += Math.atan2(Math.sin((row.yaw || 0) - mob.yaw), Math.cos((row.yaw || 0) - mob.yaw)) * blend;
+        mob.walk = row.walk || 0;
+      }
+      mob.hp = Number.isFinite(row.hp) ? row.hp : mob.hp;
+      mob.hurt = Number.isFinite(row.hurt) ? row.hurt : 0;
+      mob.fuse = Number.isFinite(row.fuse) ? row.fuse : 0;
+      mob.angry = !!row.angry; mob.side = row.side || 1; mob.shoot = row.shoot || 0;
+    }
+    for (const [key, mob] of remoteMobs) {
+      if (seen.has(key)) continue;
+      const index = mobs.indexOf(mob);
+      if (index >= 0) mobs.splice(index, 1);
+      remoteMobs.delete(key);
+    }
   }
   function removeRemote(id) {
     const mob = remotes.get(id);
@@ -283,6 +359,7 @@
     if (packet.type === 'world-ack' && role === 'host') {
       worldAcks.add(conn.peer);
       lastWorldSend.delete(conn.peer);
+      sendPlayerRoster(conn);
       say('Welt erfolgreich übertragen · Spieler hat den Empfang bestätigt.');
       return;
     }
@@ -298,6 +375,7 @@
       if (Number.isFinite(packet.weatherTimer)) W.timer = Math.max(0, Math.min(600, packet.weatherTimer));
       return;
     }
+    if (packet.type === 'mob-state' && role === 'guest') { applyMobSnapshot(packet); return; }
     if (packet.type === 'player') {
       updateRemote(packet);
       if (role === 'host') broadcast(packet, conn.peer);
@@ -334,8 +412,13 @@
     }
     if (packet.type === 'block' && (role === 'host' || role === 'guest')) {
       if (![packet.x, packet.y, packet.z, packet.id].every(Number.isFinite) ||
-          ![packet.x, packet.y, packet.z].every(Number.isInteger) ||
+          ![packet.x, packet.y, packet.z, packet.id].every(Number.isInteger) ||
+          packet.id < 0 || packet.id >= BLOCKS.length ||
           Math.abs(packet.x) > 1000000 || Math.abs(packet.y) > 1000000 || Math.abs(packet.z) > 1000000) return;
+      // Setze auch weit entfernte Edits: setBlock() ignoriert sonst unbekannte Chunks.
+      const targetCx = packet.x >> 4, targetCz = packet.z >> 4;
+      if (!getChunk(targetCx, targetCz)) genChunk(targetCx, targetCz);
+      if (!getChunk(targetCx, targetCz)) return;
       remoteEdit = true;
       try { originalSetBlock(packet.x, packet.y, packet.z, packet.id, true); }
       finally { remoteEdit = false; }
@@ -409,7 +492,9 @@
     role = null; room = ''; reconnectScheduled = false; netRetries = 0;
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     for (const conn of links.values()) try { conn.close(); } catch (_) {}
-    links.clear(); worldAcks.clear(); lastWorldSend.clear(); pingSentAt.clear(); peerLatency.clear(); missedPings.clear(); lastWorldStateAt = 0;
+    links.clear(); worldAcks.clear(); lastWorldSend.clear(); pingSentAt.clear(); peerLatency.clear(); missedPings.clear(); lastWorldStateAt = 0; lastMobStateAt = 0; mobStateSeq = 0;
+    for (const mob of remoteMobs.values()) { const index = mobs.indexOf(mob); if (index >= 0) mobs.splice(index, 1); }
+    remoteMobs.clear();
     for (const id of [...remotes.keys()]) removeRemote(id);
     if (peer) {
       const old = peer;
@@ -584,16 +669,19 @@
           }
         }
         if (state === 'play') {
-          const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint, sneaking: !!(keys.ShiftLeft || keys.ShiftRight), held: inv[hot] ? inv[hot].id : 0 } };
-          broadcast(packet);
-          if (now - lastWorldStateAt >= 1000) {
+          broadcast(localPlayerPacket());
+          if (now - lastWorldStateAt >= WORLD_STATE_INTERVAL) {
             lastWorldStateAt = now;
             broadcast({ type: 'world-state', time: G.t, rain: W.rain, weatherTimer: W.timer });
+          }
+          if (now - lastMobStateAt >= MOB_STATE_INTERVAL) {
+            lastMobStateAt = now;
+            broadcast(makeMobSnapshot());
           }
         }
       }
     } else if (role === 'guest' && state === 'play') {
-      const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint, sneaking: !!(keys.ShiftLeft || keys.ShiftRight), held: inv[hot] ? inv[hot].id : 0 } };
+      const packet = localPlayerPacket();
       for (const conn of links.values()) send(conn, packet);
     }
   }, 100);

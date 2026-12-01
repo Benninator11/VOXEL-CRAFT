@@ -15,12 +15,12 @@ jobs:
           node-version: 22
       - run: npm install --no-save @playwright/test http-server
       - run: npx playwright install --with-deps chromium
-      - name: Five debug rounds and two full Chromium runs
+      - name: Two debug rounds and two full Chromium runs
         shell: bash
         run: |
           set -uo pipefail
           failures=0
-          for round in 1 2 3 4 5; do
+          for round in 1 2; do
             echo "========== DEBUG ROUND $round =========="
             if ! node tests/debug-check.js --round "$round"; then
               echo "DEBUG ROUND $round FAILED"

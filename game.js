@@ -14,7 +14,7 @@ const ITEMS = {
   100: { n: 'Kohle', c: [0.12, 0.12, 0.12] },
   101: { n: 'Rohes Schwein', c: [0.9, 0.55, 0.55], food: 3 },
   102: { n: 'Apfel', c: [0.85, 0.15, 0.15], food: 4 },
-  103: { n: 'Holzspitzhacke', c: [0.72, 0.56, 0.3], tool: 'pick', pow: 3, dur: 60, r: 1 },
+  103: { n: 'Holzspitzhacke', c: [0.72, 0.56, 0.3], tool: 'pick', pow: 3, dur: 60, r: 0 },
   104: { n: 'Holzschwert', c: [0.72, 0.56, 0.3], tool: 'sword', pow: 5, dur: 60, r: 1 },
   105: { n: 'Gebratenes Schwein', c: [0.6, 0.35, 0.2], food: 8 },
   106: { n: 'Eisenbarren', c: [0.85, 0.85, 0.85], r: 2 },
@@ -565,6 +565,7 @@ function killMob(m) {
 }
 let spawnT = 0;
 function spawner(dt) {
+  if (window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.role === 'guest') return;
   spawnT -= dt; if (spawnT > 0) return; spawnT = 1.5;
   const hostile = mobs.filter((m) => MOBS[m.type].hostile).length, passive = mobs.length - hostile;
   const a = rnd() * 6.28, d = 16 + rnd() * 16, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
@@ -632,7 +633,7 @@ function updateMobs(dt) {
     const headW = getB(Math.floor(m.x), Math.floor(m.y + def.h * 0.82), Math.floor(m.z)) === 5;
     if (m.hurt <= 0) { const swimSpeed = inW ? spd * 0.78 : spd; m.vx += (wx * swimSpeed - m.vx) * Math.min(1, dt * (inW ? 4.5 : 8)); m.vz += (wz * swimSpeed - m.vz) * Math.min(1, dt * (inW ? 4.5 : 8)); }
     if (m.type === 'bat') { const targetY = Math.max(2, P.y + 2.5 + Math.sin(G.t * 5 + m.x) * 1.2); m.vy = clamp((targetY - m.y) * 2, -4, 4); }
-    else if (inW) { const swimTarget = headW ? 0.8 : 1.8; m.vy += (swimTarget - m.vy) * Math.min(1, dt * 2.8); m.vy = clamp(m.vy, -1.6, 2.6); }
+    else if (inW) { const swimTarget = headW ? 2.6 : 0.65; m.vy += (swimTarget - m.vy) * Math.min(1, dt * 3.2); m.vy = clamp(m.vy, -1.6, 2.6); }
     else { m.vy -= 28 * dt; if (m.vy < -40) m.vy = -40; }
     moveBody(m, def.w, def.h, dt);
     m.walk += Math.hypot(m.vx, m.vz) * dt * 3;
@@ -647,12 +648,19 @@ function updateMobs(dt) {
 // ---------- Welt-Interaktion ----------
 const TOOL_GROUPS = { axe: [6, 8, 14, 25, 31], shovel: [2, 4, 18, 20, 21, 22, 29, 30], pick: [3, 9, 10, 11, 15, 17, 19] };
 function requiredTool(b) { return Object.keys(TOOL_GROUPS).find((kind) => TOOL_GROUPS[kind].includes(b)) || null; }
+function toolMatchesBlock(b) {
+  const kind = requiredTool(b), s = kind && heldTool(kind);
+  if (!s) return false;
+  // Eisenerz lässt sich mit einer Holzspitzhacke nur langsam abbauen.
+  return b !== 10 || (ITEMS[s.id].r || 0) >= 1;
+}
 function toolMult(b) {
-  const kind = requiredTool(b), s = kind && heldTool(kind), def = BLOCKS[b];
-  if (!s || def.h < 1) return 1;
+  const kind = requiredTool(b), s = kind && heldTool(kind);
+  if (!s || !toolMatchesBlock(b)) return 1;
   return (ITEMS[s.id].pow / 3) * (s.e ? 1.5 : 1) * 1.6;
 }
-function toolCanHarvest(b) { const kind = requiredTool(b); if (!kind) return true; const s = heldTool(kind); if (!s) return false; return b !== 10 || (ITEMS[s.id].r || 0) >= 1; }
+// Ein Werkzeug beeinflusst ausschließlich die Abbaugeschwindigkeit, niemals den Drop.
+function toolCanHarvest(b) { return true; }
 function useTool(kind) {
   const s = heldTool(kind); if (!s) return;
   s.d--; uiDirty = true;
@@ -660,17 +668,18 @@ function useTool(kind) {
 }
 function breakBlock(h) {
   const b = h.b, def = BLOCKS[b], pick = heldTool('pick');
-  if (!toolCanHarvest(b)) { note(b === 10 ? 'Eisenerz: mindestens Steinspitzhacke nötig' : 'Dafür brauchst du das passende Werkzeug'); return; }
   let drop = b, n = 1;
-  if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = pick ? 100 : 0; else if (b === 10) drop = pick ? 10 : 0;
-  else if (b === 7) drop = rnd() < 0.12 + 0.08 * G.sk.luck ? 102 : 0; else if (b === 12 || b === 24 || b === 26 || b === 19) drop = 0; else if (b === 30) drop = 2;
-  if ((b === 9 || b === 10) && pick && rnd() < 0.1 * G.sk.luck) n = 2;
+  if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = 100; else if (b === 10) drop = 10;
+  // Blätter können zusätzlich einen Apfel liefern; andernfalls droppen sie selbst.
+  else if (b === 7 && rnd() < 0.12 + 0.08 * G.sk.luck) drop = 102; else if (b === 30) drop = 2;
+  if ((b === 9 || b === 10) && pick && toolMatchesBlock(b) && rnd() < 0.1 * G.sk.luck) n = 2;
   if (b === 31) dropChestContents(h.x, h.y, h.z);
   setBlock(h.x, h.y, h.z, 0);
   if (drop) spawnItem(h.x + 0.5, h.y + 0.5, h.z + 0.5, drop, n, 0, 0);
   burst(h.x + 0.5, h.y + 0.5, h.z + 0.5, def.c, 18);
   sfx('break');
-  if (def.h >= 1) useTool([6, 8, 14, 16, 17, 25, 31].includes(b) && heldTool('axe') ? 'axe' : [2, 4, 20, 21, 22, 29, 30].includes(b) && heldTool('shovel') ? 'shovel' : 'pick');
+  const usedTool = requiredTool(b);
+  if (def.h >= 1 && usedTool && toolMatchesBlock(b)) useTool(usedTool);
   if (++G.acts % 20 === 0) { G.sp++; note('Fertigkeitspunkt erhalten!'); }
   P.stam = Math.max(0, P.stam - 1.5);
 }
@@ -818,7 +827,7 @@ function skillUp(k) { if (G.sp < 1) return; G.sp--; G.sk[k]++; renderInv(); }
 
 // ---------- Spieler-Update ----------
 function step(dt) {
-  G.t = (G.t + dt / 600) % 1;
+  if (!window.VoxelCraftMultiplayer || window.VoxelCraftMultiplayer.role !== 'guest') G.t = (G.t + dt / 600) % 1;
   P.px = P.x; P.py = P.y; P.pz = P.z;
   P.atk -= dt; P.inv -= dt; P.swing = Math.max(0, P.swing - dt * 4);
   const f = [-Math.sin(P.yaw), -Math.cos(P.yaw)], r = [Math.cos(P.yaw), -Math.sin(P.yaw)];
@@ -830,6 +839,7 @@ function step(dt) {
   P.sprint = !sneak && iz > 0 && P.stam >= 20 && (P.sprintKey || keys.ControlLeft);
   if (!moving || P.stam <= 0) P.sprint = false;
   let spd = sneak ? 1.8 : P.sprint ? 6.6 : 4.3;
+  const wasInWater = !!P.inWater;
   P.inWater = getB(Math.floor(P.x), Math.floor(P.y + 0.4), Math.floor(P.z), 0) === 5;
   P.head = getB(Math.floor(P.x), Math.floor(P.y + 1.62), Math.floor(P.z), 0) === 5;
   if (P.inWater) {
@@ -855,7 +865,12 @@ function step(dt) {
   const hdrain = (P.sprint ? 2.2 : 1) * dt / 30, tdrain = (P.sprint ? 1.6 : 1) * dt / 22;
   P.hunger = Math.max(0, P.hunger - hdrain); P.thirst = Math.max(0, P.thirst - tdrain);
   P.waterSipCd = Math.max(0, (P.waterSipCd || 0) - dt);
-  if (P.inWater && !P.head && P.waterSipCd <= 0 && P.thirst < 20) { P.thirst = Math.min(20, P.thirst + 1.2); P.waterSipCd = 3.5; if (!P.waterSipNotice) { note('Du trinkst automatisch aus dem Wasser'); P.waterSipNotice = true; } }
+  if (P.inWater && !P.head && P.thirst < 20 && (!wasInWater || P.waterSipCd <= 0)) {
+    P.thirst = Math.min(20, P.thirst + (wasInWater ? 1.2 : 2.4));
+    P.waterSipCd = 3.5;
+    if (!P.waterSipNotice || !wasInWater) note('Du trinkst automatisch aus dem Wasser');
+    P.waterSipNotice = true;
+  }
   if (!P.inWater) P.waterSipNotice = false;
   if (W.rain && getB(Math.floor(P.x), Math.floor(P.y + 2), Math.floor(P.z), 0) === 0 && surfaceY(P.x, P.z) <= P.y + 2) P.thirst = Math.min(20, P.thirst + dt * 0.7);
   if (P.sprint) P.stam = Math.max(0, P.stam - 15 * dt);
@@ -873,10 +888,10 @@ function step(dt) {
       const t = P.target;
       if (!brk || brk.x !== t.x || brk.y !== t.y || brk.z !== t.z) brk = { x: t.x, y: t.y, z: t.z, p: 0 };
       const hardness = BLOCKS[t.b].h, required = requiredTool(t.b), correct = toolCanHarvest(t.b), tool = required && heldTool(required);
-      const spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1) * (required && !tool ? 0.16 : 1);
+      const spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1) * (required && !toolMatchesBlock(t.b) ? 0.16 : 1);
       brk.p += (dt * spdm) / (hardness * 0.8); brk.cannotHarvest = !correct; P.swing = Math.max(P.swing, 0.6);
       brk.snd = (brk.snd || 0) - dt; if (brk.snd <= 0) { brk.snd = 0.2; burst(t.x + 0.5 + t.nx * 0.5, t.y + 0.5 + t.ny * 0.5, t.z + 0.5 + t.nz * 0.5, blockTint(t.b), 3); noiseBurst(0.05, 0.25, 700); }
-      if (brk.p >= 1) { if (brk.cannotHarvest) { note(t.b === 10 ? 'Eisenerz: Steinspitzhacke erforderlich' : 'Werkzeug erforderlich – kein Material erhalten'); } else breakBlock(t); brk = null; }
+      if (brk.p >= 1) { breakBlock(t); brk = null; }
     }
   } else { if (mouseL) attack(); brk = null; }
   if (mouseR && P.rcd <= 0) { P.rcd = 0.22; if (!eat()) placeBlock(); }
@@ -893,7 +908,10 @@ function step(dt) {
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; p.vy -= 20 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.life <= 0) parts.splice(i, 1); }
   for (let i = fuses.length - 1; i >= 0; i--) { const f2 = fuses[i]; f2.t -= dt; if (f2.t <= 0) { fuses.splice(i, 1); if (getB(f2.x, f2.y, f2.z, 0) === 13) setBlock(f2.x, f2.y, f2.z, 0); explode(f2.x + 0.5, f2.y + 0.5, f2.z + 0.5, 3.2); } }
   // Wetter
-  W.timer -= dt; if (W.timer <= 0) { W.rain = !W.rain; W.timer = W.rain ? 60 + rnd() * 120 : 120 + rnd() * 240; note(W.rain ? 'Es beginnt zu regnen' : 'Der Regen hört auf'); }
+  if (!window.VoxelCraftMultiplayer || window.VoxelCraftMultiplayer.role !== 'guest') {
+    W.timer -= dt;
+    if (W.timer <= 0) { W.rain = !W.rain; W.timer = W.rain ? 60 + rnd() * 120 : 120 + rnd() * 240; note(W.rain ? 'Es beginnt zu regnen' : 'Der Regen hört auf'); }
+  }
   if (W.rain && rnd() < dt * 0.04) { W.flash = 1; setTimeout(() => sfx('thunder'), 500 + rnd() * 1500); }
   W.flash = Math.max(0, W.flash - dt * 2.5);
   if (capT > 0 && (capT -= dt) <= 0) $('caption').textContent = '';
@@ -1474,6 +1492,7 @@ if (TOUCH_DEVICE) {
   look.addEventListener('pointerup',stopLook);look.addEventListener('pointercancel',stopLook);look.addEventListener('lostpointercapture',()=>{lookId=null;});
   const hold=(id,down,up)=>{const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state!=='play')return;el.classList.add('pressed');down();try{el.setPointerCapture(e.pointerId);}catch(_){} });const release=e=>{el.classList.remove('pressed');up();};el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);};
   hold('touchJump',()=>keys.Space=true,()=>keys.Space=false);
+  hold('touchDive',()=>keys.ShiftLeft=true,()=>keys.ShiftLeft=false);
   hold('touchAttack',()=>mouseL=true,()=>mouseL=false);
   hold('touchPlace',()=>mouseR=true,()=>mouseR=false);
   $('touchUse').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state==='play')interact();});
@@ -1502,7 +1521,7 @@ document.body.classList.toggle('cb', settings.cb);
 $('bResp').onclick = () => respawn(false); $('bTp').onclick = () => respawn(true);
 async function refreshMenu() { let has = false; try { has = !!(await DB.get('meta')); } catch (e) { has = false; } $('bCont').disabled = !has; }
 function resetState() {
-  Object.assign(P, { hp: 20, hunger: 20, thirst: 20, stam: 100, stamCd: 0, o2: 10, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, spawn: null, deathPos: null, atk: 0, inv: 0, rcd: 0 });
+  Object.assign(P, { hp: 20, hunger: 20, thirst: 20, stam: 100, stamCd: 0, o2: 10, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, spawn: null, deathPos: null, atk: 0, inv: 0, rcd: 0, inWater: false, head: false, waterSipCd: 0, waterSipNotice: false });
   Object.assign(G, { t: 0.08, xp: 0, sp: 0, kills: 0, acts: 0, sk: { dmg: 0, stam: 0, craft: 0, luck: 0 }, bossSpawned: false });
   mobs = []; arrows = []; ents = []; parts = []; fuses = []; inv.fill(null); craftGrid.fill(null); chestData.clear(); activeChestKey = null; hot = 0; mapMem.clear(); found.clear(); W.rain = false; W.timer = 150;
 }
@@ -1519,7 +1538,7 @@ $('bNew').onclick = async () => {
   chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
   SEED = (/^-?\d+$/.test(G.seedStr) ? parseInt(G.seedStr, 10) : fnv(G.seedStr)) | 0;
   try { await DB.clear(); } catch (e) { /* ignore */ }
-  begin(true); addItem(104, 1); addItem(102, 3); saveGame();
+  begin(true); addItem(104, 1); addItem(102, 3); addItem(129, 1); saveGame();
 };
 $('bCont').onclick = async () => { chunks.forEach(freeMesh); resetState(); if (await loadGame()) begin(false); else note('Kein gültiger Spielstand'); };
 
@@ -1557,12 +1576,12 @@ requestAnimationFrame(frame);
   const ok = await DB.open(); if (!ok) note('Speichern nicht verfügbar (IndexedDB)', 4000);
   refreshMenu();
   if (!TEST) initMenuWorld();
-  if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); }
+  if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 
 // Dev-Konsole
-window.DEV = { P, G, W, inv, mobs: () => mobs, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
+window.DEV = { P, G, W, inv, ITEMS, BLOCKS, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
 window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
