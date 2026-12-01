@@ -670,7 +670,8 @@ function breakBlock(h) {
   const b = h.b, def = BLOCKS[b], pick = heldTool('pick');
   let drop = b, n = 1;
   if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = 100; else if (b === 10) drop = 10;
-  else if (b === 7) drop = rnd() < 0.12 + 0.08 * G.sk.luck ? 102 : 0; else if (b === 12 || b === 24 || b === 26 || b === 19) drop = 0; else if (b === 30) drop = 2;
+  // Blätter können zusätzlich einen Apfel liefern; andernfalls droppen sie selbst.
+  else if (b === 7 && rnd() < 0.12 + 0.08 * G.sk.luck) drop = 102; else if (b === 30) drop = 2;
   if ((b === 9 || b === 10) && pick && toolMatchesBlock(b) && rnd() < 0.1 * G.sk.luck) n = 2;
   if (b === 31) dropChestContents(h.x, h.y, h.z);
   setBlock(h.x, h.y, h.z, 0);
