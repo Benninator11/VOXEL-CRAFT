@@ -650,7 +650,7 @@ const TOOL_GROUPS = { axe: [6, 8, 14, 25, 31], shovel: [2, 4, 18, 20, 21, 22, 29
 function requiredTool(b) { return Object.keys(TOOL_GROUPS).find((kind) => TOOL_GROUPS[kind].includes(b)) || null; }
 function toolMult(b) {
   const kind = requiredTool(b), s = kind && heldTool(kind), def = BLOCKS[b];
-  if (!s || def.h < 1) return 1;
+  if (!s) return 1;
   return (ITEMS[s.id].pow / 3) * (s.e ? 1.5 : 1) * 1.6;
 }
 function toolCanHarvest(b) { const kind = requiredTool(b); if (!kind) return true; const s = heldTool(kind); if (!s) return false; return b !== 10 || (ITEMS[s.id].r || 0) >= 1; }
@@ -900,7 +900,10 @@ function step(dt) {
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; p.vy -= 20 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.life <= 0) parts.splice(i, 1); }
   for (let i = fuses.length - 1; i >= 0; i--) { const f2 = fuses[i]; f2.t -= dt; if (f2.t <= 0) { fuses.splice(i, 1); if (getB(f2.x, f2.y, f2.z, 0) === 13) setBlock(f2.x, f2.y, f2.z, 0); explode(f2.x + 0.5, f2.y + 0.5, f2.z + 0.5, 3.2); } }
   // Wetter
-  W.timer -= dt; if (W.timer <= 0) { W.rain = !W.rain; W.timer = W.rain ? 60 + rnd() * 120 : 120 + rnd() * 240; note(W.rain ? 'Es beginnt zu regnen' : 'Der Regen hört auf'); }
+  if (!window.VoxelCraftMultiplayer || window.VoxelCraftMultiplayer.role !== 'guest') {
+    W.timer -= dt;
+    if (W.timer <= 0) { W.rain = !W.rain; W.timer = W.rain ? 60 + rnd() * 120 : 120 + rnd() * 240; note(W.rain ? 'Es beginnt zu regnen' : 'Der Regen hört auf'); }
+  }
   if (W.rain && rnd() < dt * 0.04) { W.flash = 1; setTimeout(() => sfx('thunder'), 500 + rnd() * 1500); }
   W.flash = Math.max(0, W.flash - dt * 2.5);
   if (capT > 0 && (capT -= dt) <= 0) $('caption').textContent = '';
