@@ -40,6 +40,8 @@ const ITEMS = {
   126: { n: 'Waldbeeren', c: [0.72, 0.12, 0.24], food: 3 },
   127: { n: 'Kristallsplitter', c: [0.35, 0.85, 0.95] },
   128: { n: 'Kristallschwert', c: [0.35, 0.85, 0.95], tool: 'sword', pow: 11, dur: 320, r: 3 },
+  129: { n: 'Leere Glasflasche', c: [0.72, 0.88, 0.95] },
+  130: { n: 'Wasserflasche', c: [0.2, 0.55, 0.95], drink: 10 },
 };
 const info = (id) => (id < 100 ? BLOCKS[id] : ITEMS[id]);
 const inv = new Array(36).fill(null);
@@ -89,6 +91,7 @@ const RECIPES = [
   { n: 'TNT', cat: 'Mechanik', out: [13, 1], in: [[100, 3], [4, 2]], st: BENCH },
   { n: 'Bett', cat: 'Bauen', out: [16, 1], in: [[8, 6]], st: BENCH },
   { n: 'Kristallschwert', cat: 'Werkzeug', out: [128, 1], in: [[127, 2], [117, 1]], pattern: [[127], [127], [117]], st: BENCH },
+  { n: 'Leere Glasflasche', cat: 'Basis', out: [129, 3], in: [[12, 3]], pattern: [[12, 0, 12], [0, 12, 0]], st: BENCH },
   { n: 'Zaubertisch', cat: 'Bauen', out: [17, 1], in: [[11, 4], [100, 2]], st: BENCH },
 ];
 
@@ -136,6 +139,7 @@ function sfx(n) {
     case 'place': tone(110, 0.1, 'square', 0.15, -40); caption('Block platziert'); break;
     case 'hurt': tone(160, 0.25, 'sawtooth', 0.25, -90); caption('Schaden'); break;
     case 'eat': noiseBurst(0.15, 0.4, 2500); caption('Essen'); break;
+    case 'drink': tone(520, 0.16, 'sine', 0.16, 180); caption('Trinken'); break;
     case 'hit': tone(220, 0.08, 'square', 0.2, -100); caption('Treffer'); break;
     case 'boom': noiseBurst(0.9, 1, 400); tone(60, 0.6, 'sine', 0.5, -30); caption('Explosion'); break;
     case 'thunder': noiseBurst(1.6, 0.8, 300); caption('Donner'); break;
@@ -625,11 +629,14 @@ function updateMobs(dt) {
     if (wx || wz) { if (face === null || def.kind === 'creeper' || (def.kind === 'ranged' && false)) face = Math.atan2(wx, wz); }
     if (face !== null) m.yaw += wrapA(face - m.yaw) * Math.min(1, dt * 9);
     const inW = getB(Math.floor(m.x), Math.floor(m.y + 0.3), Math.floor(m.z)) === 5;
-    if (m.hurt <= 0) { m.vx += (wx * spd - m.vx) * Math.min(1, dt * 8); m.vz += (wz * spd - m.vz) * Math.min(1, dt * 8); }
-    if (m.type === 'bat') { const targetY = Math.max(2, P.y + 2.5 + Math.sin(G.t * 5 + m.x) * 1.2); m.vy = clamp((targetY - m.y) * 2, -4, 4); } else { m.vy -= (inW ? 6 : 28) * dt; if (inW && m.vy < -2) m.vy = -2; if (m.vy < -40) m.vy = -40; }
+    const headW = getB(Math.floor(m.x), Math.floor(m.y + def.h * 0.82), Math.floor(m.z)) === 5;
+    if (m.hurt <= 0) { const swimSpeed = inW ? spd * 0.78 : spd; m.vx += (wx * swimSpeed - m.vx) * Math.min(1, dt * (inW ? 4.5 : 8)); m.vz += (wz * swimSpeed - m.vz) * Math.min(1, dt * (inW ? 4.5 : 8)); }
+    if (m.type === 'bat') { const targetY = Math.max(2, P.y + 2.5 + Math.sin(G.t * 5 + m.x) * 1.2); m.vy = clamp((targetY - m.y) * 2, -4, 4); }
+    else if (inW) { const swimTarget = headW ? 0.8 : 1.8; m.vy += (swimTarget - m.vy) * Math.min(1, dt * 2.8); m.vy = clamp(m.vy, -1.6, 2.6); }
+    else { m.vy -= 28 * dt; if (m.vy < -40) m.vy = -40; }
     moveBody(m, def.w, def.h, dt);
     m.walk += Math.hypot(m.vx, m.vz) * dt * 3;
-    if (m.hitH && (m.og || inW) && (wx || wz) && spd > 0) m.vy = inW ? 4 : 8;
+    if (m.hitH && (m.og || inW) && (wx || wz) && spd > 0) m.vy = inW ? 1.8 : 8;
     if (def.dmg && awake && dist < def.w / 2 + 0.9 && Math.abs(P.y - m.y) < def.h && m.cd <= 0) { m.cd = 1; damagePlayer(def.dmg, def.n); P.vx += wx * 4; P.vz += wz * 4; }
     if (def.burn && dayK() > 0.8 && !W.rain && getB(Math.floor(m.x), Math.floor(m.y + 2), Math.floor(m.z), 0) === 0) { m.hp -= dt * 2; if (m.hp <= 0) { mobs.splice(i, 1); continue; } }
     if (m.y < -10) mobs.splice(i, 1);
@@ -638,13 +645,14 @@ function updateMobs(dt) {
 }
 
 // ---------- Welt-Interaktion ----------
+const TOOL_GROUPS = { axe: [6, 8, 14, 16, 17, 25, 31], shovel: [2, 4, 20, 21, 22, 29, 30, 37], pick: [3, 9, 10, 11, 18, 22, 24, 28, 36, 38] };
+function requiredTool(b) { return Object.keys(TOOL_GROUPS).find((kind) => TOOL_GROUPS[kind].includes(b)) || null; }
 function toolMult(b) {
-  const axeBlocks = [6, 8, 14, 16, 17, 25, 31], shovelBlocks = [2, 4, 20, 21, 22, 29, 30];
-  const kind = axeBlocks.includes(b) ? 'axe' : shovelBlocks.includes(b) ? 'shovel' : 'pick';
-  const s = heldTool(kind), def = BLOCKS[b];
+  const kind = requiredTool(b), s = kind && heldTool(kind), def = BLOCKS[b];
   if (!s || def.h < 1) return 1;
   return (ITEMS[s.id].pow / 3) * (s.e ? 1.5 : 1) * 1.6;
 }
+function toolCanHarvest(b) { const kind = requiredTool(b); if (!kind) return true; const s = heldTool(kind); if (!s) return false; return b !== 10 || (ITEMS[s.id].r || 0) >= 1; }
 function useTool(kind) {
   const s = heldTool(kind); if (!s) return;
   s.d--; uiDirty = true;
@@ -652,6 +660,7 @@ function useTool(kind) {
 }
 function breakBlock(h) {
   const b = h.b, def = BLOCKS[b], pick = heldTool('pick');
+  if (!toolCanHarvest(b)) { note(b === 10 ? 'Eisenerz: mindestens Steinspitzhacke nötig' : 'Dafür brauchst du das passende Werkzeug'); return; }
   let drop = b, n = 1;
   if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = pick ? 100 : 0; else if (b === 10) drop = pick ? 10 : 0;
   else if (b === 7) drop = rnd() < 0.12 + 0.08 * G.sk.luck ? 102 : 0; else if (b === 12 || b === 24 || b === 26 || b === 19) drop = 0; else if (b === 30) drop = 2;
@@ -675,6 +684,7 @@ function placeBlock() {
 }
 function eat() {
   const s = held(), it = s && ITEMS[s.id];
+  if (it && it.drink) { if (P.thirst >= 20) return false; P.thirst = Math.min(20, P.thirst + it.drink); s.n--; if (!s.n) inv[hot] = null; addItem(129, 1); uiDirty = true; sfx('drink'); note('Wasserflasche getrunken'); return true; }
   if (!it || !it.food || P.hunger >= 20) return false;
   P.hunger = Math.min(20, P.hunger + it.food); if ((s.id === 101 || s.id === 111) && rnd() < 0.3) damagePlayer(2, 'Rohes Fleisch', true);
   s.n--; if (!s.n) inv[hot] = null; uiDirty = true; sfx('eat'); return true;
@@ -685,6 +695,8 @@ function lookingAtWater() {
   return false;
 }
 function interact() {
+  const s = held();
+  if (s && s.id === 129 && lookingAtWater()) { s.id = 130; s.n = 1; uiDirty = true; sfx('drink'); note('Flasche mit Wasser gefüllt'); return; }
   const t = P.target;
   if (t && t.b === 31) { openChest(t.x, t.y, t.z); return; }
   if (t && t.b === 13) { fuses.push({ x: t.x, y: t.y, z: t.z, t: 3 }); note('TNT gezündet!'); return; }
@@ -694,7 +706,7 @@ function interact() {
     else note('Spawnpunkt gesetzt (schlafen nur nachts)');
     return;
   }
-  if (lookingAtWater()) { P.thirst = Math.min(20, P.thirst + 6); sfx('eat'); note('Getrunken'); return; }
+  if (lookingAtWater()) { P.thirst = Math.min(20, P.thirst + 6); sfx('drink'); note('Aus dem Wasser getrunken'); return; }
 }
 function attack() {
   if (P.atk > 0) return false;
@@ -842,6 +854,9 @@ function step(dt) {
   // Werte
   const hdrain = (P.sprint ? 2.2 : 1) * dt / 30, tdrain = (P.sprint ? 1.6 : 1) * dt / 22;
   P.hunger = Math.max(0, P.hunger - hdrain); P.thirst = Math.max(0, P.thirst - tdrain);
+  P.waterSipCd = Math.max(0, (P.waterSipCd || 0) - dt);
+  if (P.inWater && !P.head && P.waterSipCd <= 0 && P.thirst < 20) { P.thirst = Math.min(20, P.thirst + 1.2); P.waterSipCd = 3.5; if (!P.waterSipNotice) { note('Du trinkst automatisch aus dem Wasser'); P.waterSipNotice = true; } }
+  if (!P.inWater) P.waterSipNotice = false;
   if (W.rain && getB(Math.floor(P.x), Math.floor(P.y + 2), Math.floor(P.z), 0) === 0 && surfaceY(P.x, P.z) <= P.y + 2) P.thirst = Math.min(20, P.thirst + dt * 0.7);
   if (P.sprint) P.stam = Math.max(0, P.stam - 15 * dt);
   else if (!(keys.Space && P.inWater)) P.stam = Math.min(maxStam(), P.stam + 12 * dt);
@@ -857,10 +872,11 @@ function step(dt) {
     else {
       const t = P.target;
       if (!brk || brk.x !== t.x || brk.y !== t.y || brk.z !== t.z) brk = { x: t.x, y: t.y, z: t.z, p: 0 };
-      const hardness = BLOCKS[t.b].h, spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1);
-      brk.p += (dt * spdm) / (hardness * 0.8); P.swing = Math.max(P.swing, 0.6);
+      const hardness = BLOCKS[t.b].h, required = requiredTool(t.b), correct = toolCanHarvest(t.b), tool = required && heldTool(required);
+      const spdm = toolMult(t.b) * (P.stam < 10 ? 0.5 : 1) * (required && !tool ? 0.16 : 1);
+      brk.p += (dt * spdm) / (hardness * 0.8); brk.cannotHarvest = !correct; P.swing = Math.max(P.swing, 0.6);
       brk.snd = (brk.snd || 0) - dt; if (brk.snd <= 0) { brk.snd = 0.2; burst(t.x + 0.5 + t.nx * 0.5, t.y + 0.5 + t.ny * 0.5, t.z + 0.5 + t.nz * 0.5, blockTint(t.b), 3); noiseBurst(0.05, 0.25, 700); }
-      if (brk.p >= 1) { breakBlock(t); brk = null; }
+      if (brk.p >= 1) { if (brk.cannotHarvest) { note(t.b === 10 ? 'Eisenerz: Steinspitzhacke erforderlich' : 'Werkzeug erforderlich – kein Material erhalten'); } else breakBlock(t); brk = null; }
     }
   } else { if (mouseL) attack(); brk = null; }
   if (mouseR && P.rcd <= 0) { P.rcd = 0.22; if (!eat()) placeBlock(); }

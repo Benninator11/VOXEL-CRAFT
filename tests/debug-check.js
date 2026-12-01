@@ -19,6 +19,10 @@ const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
     ['water movement supports controlled ascent and diving', () => files.game.includes('Schwimmen: mehr Kontrolle') && files.game.includes('Shift taucht ab') && files.game.includes('Leertaste schwimmt nach oben')],
+    ['water bottles can be crafted, filled and drunk', () => files.game.includes('Leere Glasflasche') && files.game.includes('Wasserflasche') && files.game.includes('Flasche mit Wasser gefüllt') && files.game.includes('Wasserflasche getrunken')],
+    ['surface swimming automatically restores thirst', () => files.game.includes('Du trinkst automatisch aus dem Wasser') && files.game.includes('!P.head')],
+    ['mobs have buoyant swimming movement', () => files.game.includes('const headW =') && files.game.includes('const swimTarget =')],
+    ['block mining requires appropriate tools and tiers', () => files.game.includes('function requiredTool(b)') && files.game.includes('function toolCanHarvest(b)') && files.game.includes('Steinspitzhacke erforderlich')],
     ['player combat sends validated PvP hit packets', () => files.game.includes("sendPlayerAction('pvp-hit', m.clientId || m.remotePeer)") && files.multi.includes("packet.type === 'pvp-hit'") && files.multi.includes('facing > 0.28')],
     ['sprint unlocks at 20 stamina instead of a 20-second timer', () => files.game.includes('P.stam >= 20') && !files.game.includes('P.stamCd = 20')],
     ['stamina HUD shows recharge progress to 20', () => files.game.includes("'Aufladen ' + Math.ceil(P.stam) + '/20'")],
@@ -58,7 +62,7 @@ const checks = [
     ['touch HUD places pause below status and jump on right edge', () => files.html.includes('id="touchControls"') && files.html.indexOf('id="touchPause"') < files.html.indexOf('id="touchActions"') && files.html.includes('top:max(78px,calc(env(safe-area-inset-top) + 72px))') && files.html.includes('.touch-btn.jump{right:0!important;bottom:204px!important') && files.html.includes('.touch-btn.map{right:78px!important') && files.html.includes('left:calc(50% + 250px)')],
     ['touch controls use enlarged 72px action buttons', () => files.html.includes('width:72px!important;height:72px!important') && files.html.includes('width:76px!important;height:76px!important')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=27')],
-    ['service worker cache is v29', () => files.sw.includes('voxel-v35')],
+    ['service worker cache is v29', () => files.sw.includes('voxel-v39')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
