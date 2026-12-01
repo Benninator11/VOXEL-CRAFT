@@ -22,7 +22,7 @@ const checks = [
     ['water bottles can be crafted, filled and drunk', () => files.game.includes('Leere Glasflasche') && files.game.includes('Wasserflasche') && files.game.includes('Flasche mit Wasser gefüllt') && files.game.includes('Wasserflasche getrunken')],
     ['surface swimming automatically restores thirst', () => files.game.includes('Du trinkst automatisch aus dem Wasser') && files.game.includes('!P.head')],
     ['mobs have buoyant swimming movement', () => files.game.includes('const headW =') && files.game.includes('const swimTarget =')],
-    ['block mining requires appropriate tools and tiers', () => files.game.includes('function requiredTool(b)') && files.game.includes('function toolCanHarvest(b)') && files.game.includes('Steinspitzhacke erforderlich')],
+    ['block mining requires appropriate tools and tiers', () => files.game.includes('function requiredTool(b)') && files.game.includes('function toolCanHarvest(b)') && files.game.includes('axe: [6, 8, 14, 25, 31]') && files.game.includes('pick: [3, 9, 10, 11, 15, 17, 19]') && files.game.includes('Steinspitzhacke erforderlich')],
     ['player combat sends validated PvP hit packets', () => files.game.includes("sendPlayerAction('pvp-hit', m.clientId || m.remotePeer)") && files.multi.includes("packet.type === 'pvp-hit'") && files.multi.includes('facing > 0.28')],
     ['sprint unlocks at 20 stamina instead of a 20-second timer', () => files.game.includes('P.stam >= 20') && !files.game.includes('P.stamCd = 20')],
     ['stamina HUD shows recharge progress to 20', () => files.game.includes("'Aufladen ' + Math.ceil(P.stam) + '/20'")],

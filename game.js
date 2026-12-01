@@ -645,7 +645,7 @@ function updateMobs(dt) {
 }
 
 // ---------- Welt-Interaktion ----------
-const TOOL_GROUPS = { axe: [6, 8, 14, 16, 17, 25, 31], shovel: [2, 4, 20, 21, 22, 29, 30, 37], pick: [3, 9, 10, 11, 18, 22, 24, 28, 36, 38] };
+const TOOL_GROUPS = { axe: [6, 8, 14, 25, 31], shovel: [2, 4, 18, 20, 21, 22, 29, 30], pick: [3, 9, 10, 11, 15, 17, 19] };
 function requiredTool(b) { return Object.keys(TOOL_GROUPS).find((kind) => TOOL_GROUPS[kind].includes(b)) || null; }
 function toolMult(b) {
   const kind = requiredTool(b), s = kind && heldTool(kind), def = BLOCKS[b];
