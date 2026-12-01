@@ -92,7 +92,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 #touchActions{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(18px,calc(env(safe-area-inset-bottom) + 14px));width:178px;height:210px;pointer-events:none}
 .touch-btn{position:absolute!important;min-width:0!important;width:54px;height:54px;padding:0!important;border-radius:50%!important;display:grid;place-items:center;background:linear-gradient(145deg,#65745cdd,#28352ddd)!important;border:2px solid #e6f4d9!important;box-shadow:0 3px 9px #0009,inset 0 1px 2px #fff7!important;color:#fff!important;font:900 19px monospace!important;letter-spacing:0!important;text-shadow:1px 2px #000!important;pointer-events:auto;user-select:none;-webkit-user-select:none}
 .touch-btn:active,.touch-btn.pressed{transform:scale(.92)!important;background:linear-gradient(145deg,#a1c77d,#435d38)!important}
-.touch-btn.jump{right:4px;bottom:112px;width:62px;height:62px;font-size:26px!important}
+.touch-btn.jump{right:4px;bottom:112px;width:62px;height:62px;font-size:26px!important}.touch-btn.dive{right:0!important;bottom:18px!important;width:62px;height:62px;font-size:27px!important;background:linear-gradient(145deg,#477aa6dd,#183d58ee)!important}
 .touch-btn.attack{right:76px;bottom:65px;background:linear-gradient(145deg,#a34a3d,#51221f)!important}
 .touch-btn.place{right:4px;bottom:42px}
 .touch-btn.use{right:76px;bottom:0;width:46px;height:46px;font-size:15px!important}
@@ -259,6 +259,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
   <button id="touchInv" class="touch-btn inv" aria-label="Inventar" title="Inventar & Handwerk">INV</button>
   <div id="touchActions">
    <button id="touchJump" class="touch-btn jump" aria-label="Springen">↑</button>
+   <button id="touchDive" class="touch-btn dive" aria-label="Untertauchen" title="Gedrückt halten zum Tauchen">↓</button>
    <button id="touchMap" class="touch-btn map" aria-label="Karte">MAP</button>
    <button id="touchAttack" class="touch-btn attack" aria-label="Angreifen">⚔</button>
    <button id="touchPlace" class="touch-btn place" aria-label="Block platzieren">▣</button>
@@ -285,7 +286,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
   <input type="text" id="seed" placeholder="Welt-Seed (leer = zufällig)"/>
   <button id="bNew">Neue Welt</button><div class="world-files"><button id="bExportWorld">Welt als .json herunterladen</button><button id="bImportWorld">Welt aus .json laden</button><input id="worldImportFile" type="file" accept=".json,application/json" hidden></div><div class="world-files multiplayer-files"><button id="bExportMultiplayer">Mehrspieler-Welt mit Spielerständen herunterladen</button></div><div id="multiplayer"><strong>MEHRSPIELER · PEERJS</strong><div id="mpCodeDisplay" aria-live="polite" aria-hidden="true"><span>AKTIVER RAUMCODE</span><b id="mpCodeValue">--------</b><button id="mpCopyCode" type="button">Code kopieren</button></div><input type="text" id="mpRoom" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Raum-Code (6–8 Zeichen)"/><button id="mpHost">Mehrspieler-Raum erstellen</button><button id="mpJoin">Raum beitreten</button><div id="mpStatus">PeerJS-Client v20 · Raumcodes 6–8 Zeichen</div><div id="mpPlayers"></div></div>
  </div>
- <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bewegen · <kbd>2×W</kbd> sprinten · <kbd>Shift</kbd> schleichen · <kbd>Space</kbd> springen<br>Linksklick abbauen/angreifen · Rechtsklick platzieren/essen · <kbd>F</kbd> benutzen<br><kbd>E</kbd> Inventar &amp; Handwerk · <kbd>M</kbd> Karte · <kbd>1-9</kbd> Hotbar · <kbd>F3</kbd> Debug</div>
+ <div class="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bewegen · <kbd>2×W</kbd> sprinten · <kbd>Shift</kbd> schleichen/tauchen · <kbd>Space</kbd> springen/schwimmen<br>Linksklick abbauen/angreifen · Rechtsklick platzieren/essen · <kbd>F</kbd> benutzen<br><kbd>E</kbd> Inventar &amp; Handwerk · <kbd>M</kbd> Karte · <kbd>1-9</kbd> Hotbar · <kbd>F3</kbd> Debug</div>
  <div class="ver">VoxelCraft 0.4 – Wildnis-Update</div>
 </div>
 <div id="pause" class="screen hidden">
@@ -311,6 +312,6 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="core.js"></script>
 <script src="game.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
-<script src="multiplayer.js?v=27"></script>
+<script src="multiplayer.js?v=28"></script>
 </body>
 </html>
