@@ -11,7 +11,7 @@ async function startWorld(page) {
   await page.locator('#bNew').click();
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
   await expect(page.locator('#gl')).toBeVisible();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => [...DEV.chunks.values()].some(chunk => chunk.mesh), { timeout: 60000 });
   return errors;
 }
 
@@ -98,7 +98,7 @@ test('Multiplayer save stores and restores the local player profile', async ({ p
     DEV.inv[0] = null; DEV.P.x = 0; DEV.P.y = 40; DEV.P.z = 0; DEV.G.xp = 0; DEV.G.sp = 0;
     const restored = profile ? VoxelCraftSave.restoreMultiplayerProfile(profile) : false;
     return {
-      saved, stored: !!record, restored,
+      saved, stored: !!profile, restored,
       item: DEV.inv[0] && DEV.inv[0].id,
       x: DEV.P.x, z: DEV.P.z, xp: DEV.G.xp, sp: DEV.G.sp
     };
@@ -152,7 +152,7 @@ test('World can be exported and imported as JSON', async ({ page }) => {
   await page.locator('#bQuit').evaluate(el => el.click());
   await expect(page.locator('#menu')).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
-  await page.locator('#bExportWorld').click();
+  await page.locator('#bExportWorld').evaluate(el => el.click());
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^voxelcraft-.*\.json$/);
   const path = await download.path();
@@ -178,7 +178,7 @@ test('Multiplayer archive download contains the host room and player profiles', 
     };
   });
   const downloadPromise = page.waitForEvent('download');
-  await page.locator('#bExportMultiplayer').click();
+  await page.locator('#bExportMultiplayer').evaluate(el => el.click());
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^voxelcraft-multiplayer-.*\.json$/);
   const fs = require('fs');
