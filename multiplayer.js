@@ -16,7 +16,7 @@
   const WORLD_RESEND_MS = 1800;
   let lastWorldStateAt = 0;
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
-  let pendingTimer = null, hostAttempts = 0, worldReceived = false, worldApplied = false, netRetries = 0;
+  let pendingTimer = null, hostAttempts = 0, worldReceived = false, worldApplied = false, netRetries = 0, reconnectScheduled = false;
   const initialJoinCode = (() => { try { return new URLSearchParams(window.location.search).get('join') || ''; } catch (_) { return ''; } })();
   const clientId = (() => { try {
     // window.open kann sessionStorage des Hosts kopieren. Ein Auto-Join-Tab
@@ -304,6 +304,18 @@
       return;
     }
   }
+  function scheduleGuestReconnect(reason) {
+    if (role !== 'guest' || !room || reconnectScheduled || netRetries >= MAX_NET_RETRIES) return;
+    reconnectScheduled = true;
+    netRetries++;
+    const delay = Math.min(8000, 1200 * netRetries);
+    say((reason || 'Verbindung unterbrochen') + ' · neuer Verbindungsversuch ' + netRetries + '/' + MAX_NET_RETRIES + ' in ' + Math.ceil(delay / 1000) + ' s …');
+    if (peer) { const old = peer; peer = null; try { old.destroy(); } catch (_) {} }
+    pendingTimer = setTimeout(() => {
+      pendingTimer = null; reconnectScheduled = false;
+      if (role === 'guest' && room) startJoin(room);
+    }, delay);
+  }
   function attach(conn) {
     if (!conn || !conn.peer) {
       say('PeerJS hat keine gültige Datenverbindung zurückgegeben.');
@@ -324,6 +336,7 @@
       opened = true;
       clearTimeout(timeout);
       links.set(id, conn);
+      netRetries = 0; reconnectScheduled = false;
       say(role === 'guest' ? 'Datenkanal offen · fordere Welt an …' : 'Spieler verbunden · ' + id.replace(PREFIX, ''));
       if (role === 'guest') send(conn, { type: 'hello', clientId, profile: localProfile() });
       showPlayers();
@@ -334,7 +347,7 @@
       clearTimeout(timeout);
       links.delete(id); worldAcks.delete(id); lastWorldSend.delete(id); peerLatency.delete(id); pingSentAt.delete(id);
       removeRemote(id);
-      if (role === 'guest') say('Verbindung zum Host getrennt.');
+      if (role === 'guest') scheduleGuestReconnect('Verbindung zum Host getrennt');
       else say('Spieler hat Verbindung getrennt.');
     });
     conn.on('error', error => {
@@ -344,6 +357,7 @@
       removeRemote(id);
       console.warn('[VoxelCraft Multiplayer] Datenkanalfehler', error);
       say(errorMessage(error, 'Datenverbindung'));
+      if (role === 'guest') scheduleGuestReconnect('Datenverbindung fehlgeschlagen');
     });
   }
   function disconnect() {
