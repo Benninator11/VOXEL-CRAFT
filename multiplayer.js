@@ -8,7 +8,7 @@
   const links = new Map();
   const remotes = new Map();
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
-  let pendingTimer = null, hostAttempts = 0, worldReceived = false, netRetries = 0;
+  let pendingTimer = null, hostAttempts = 0, worldReceived = false, worldApplied = false, netRetries = 0;
   const initialJoinCode = (() => { try { return new URLSearchParams(window.location.search).get('join') || ''; } catch (_) { return ''; } })();
   const clientId = (() => { try {
     // window.open kann sessionStorage des Hosts kopieren. Ein Auto-Join-Tab
@@ -162,6 +162,7 @@
         say('Welt synchronisiert · Mehrspieler verbunden');
       }
       if (profile) publishProfile(profile);
+      worldApplied = true;
       sentWorld = true;
     } catch (error) {
       worldReceived = false;
@@ -257,7 +258,7 @@
     conn.on('close', () => {
       closed = true;
       clearTimeout(timeout);
-      links.delete(id);
+      links.delete(id); worldAcks.delete(id); lastWorldSend.delete(id);
       removeRemote(id);
       if (role === 'guest') say('Verbindung zum Host getrennt.');
       else say('Spieler hat Verbindung getrennt.');
@@ -279,7 +280,7 @@
       peer = null;
       try { old.destroy(); } catch (_) {}
     }
-    role = null; room = ''; sentWorld = false; worldReceived = false; hostAttempts = 0; netRetries = 0; updateRoomDisplay();
+    role = null; room = ''; sentWorld = false; worldReceived = false; worldApplied = false; hostAttempts = 0; netRetries = 0; updateRoomDisplay();
   }
   function listenPeer(candidate, stage, retry) {
     candidate.on('disconnected', () => {
