@@ -671,7 +671,8 @@ function breakBlock(h) {
   if (drop) spawnItem(h.x + 0.5, h.y + 0.5, h.z + 0.5, drop, n, 0, 0);
   burst(h.x + 0.5, h.y + 0.5, h.z + 0.5, def.c, 18);
   sfx('break');
-  if (def.h >= 1) useTool([6, 8, 14, 16, 17, 25, 31].includes(b) && heldTool('axe') ? 'axe' : [2, 4, 20, 21, 22, 29, 30].includes(b) && heldTool('shovel') ? 'shovel' : 'pick');
+  const usedTool = requiredTool(b);
+  if (def.h >= 1 && usedTool && heldTool(usedTool)) useTool(usedTool);
   if (++G.acts % 20 === 0) { G.sp++; note('Fertigkeitspunkt erhalten!'); }
   P.stam = Math.max(0, P.stam - 1.5);
 }
