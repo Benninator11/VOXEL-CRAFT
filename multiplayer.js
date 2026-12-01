@@ -186,18 +186,24 @@
     if (!packet.id || packet.id === localId() || !packet.p) return;
     let mob = remotes.get(packet.id);
     if (!mob) {
-      mob = { type: 'zombie', remotePeer: packet.id, x: packet.p.x, y: packet.p.y, z: packet.p.z,
+      mob = { type: 'zombie', remotePeer: packet.id, remotePlayer: true, x: packet.p.x, y: packet.p.y, z: packet.p.z,
         vx: 0, vy: 0, vz: 0, hp: 20, cd: 0, wt: 0, dx: 0, dz: 0, og: false, hurt: 0, flee: 0,
-        fleeX: 0, fleeZ: 0, hitH: false, yaw: 0, walk: 0, fuse: 0, shoot: 1, side: 1, angry: false };
+        fleeX: 0, fleeZ: 0, hitH: false, yaw: 0, walk: 0, swing: 0, action: '', actionTimer: 0,
+        fuse: 0, shoot: 1, side: 1, angry: false };
       remotes.set(packet.id, mob);
       mobs.push(mob);
     }
     const p = packet.p;
-    mob.x += (p.x - mob.x) * 0.5;
-    mob.y += (p.y - mob.y) * 0.5;
-    mob.z += (p.z - mob.z) * 0.5;
-    mob.yaw = Number.isFinite(p.yaw) ? p.yaw : 0;
-    mob.walk += Math.min(1, p.walk || 0) * 0.12;
+    // Sanftes Interpolieren verhindert Teleportieren bei kleinen Netzwerklatenzen.
+    const blend = 0.38;
+    mob.x += (p.x - mob.x) * blend;
+    mob.y += (p.y - mob.y) * blend;
+    mob.z += (p.z - mob.z) * blend;
+    mob.yaw += Math.atan2(Math.sin((Number.isFinite(p.yaw) ? p.yaw : 0) - mob.yaw), Math.cos((Number.isFinite(p.yaw) ? p.yaw : 0) - mob.yaw)) * blend;
+    mob.walk += Math.min(1, (p.walk || 0) / 4.3) * 0.22;
+    mob.sprinting = !!p.sprinting;
+    mob.sneaking = !!p.sneaking;
+    mob.actionTimer = Math.max(0, (mob.actionTimer || 0) - 0.1);
     showPlayers();
   }
   function removeRemote(id) {
@@ -238,6 +244,16 @@
     if (packet.type === 'world' && role === 'guest') { applyWorld(packet, conn); return; }
     if (packet.type === 'player') {
       updateRemote(packet);
+      if (role === 'host') broadcast(packet, conn.peer);
+      return;
+    }
+    if (packet.type === 'action') {
+      const mob = remotes.get(packet.id);
+      if (mob && ['break', 'place', 'hit', 'eat', 'drink'].includes(packet.action)) {
+        mob.action = packet.action;
+        mob.actionTimer = packet.action === 'eat' || packet.action === 'drink' ? 0.9 : 0.62;
+        mob.swing = 1;
+      }
       if (role === 'host') broadcast(packet, conn.peer);
       return;
     }
@@ -406,6 +422,21 @@
     startJoin(code);
   });
 
+  function sendPlayerAction(action) {
+    if (!peer || !links.size || !['break', 'place', 'hit', 'eat', 'drink'].includes(action)) return;
+    const packet = { type: 'action', id: localId(), clientId, action, at: Date.now() };
+    if (role === 'host') broadcast(packet);
+    else if (role === 'guest') for (const conn of links.values()) send(conn, packet);
+  }
+  const originalBreakBlock = breakBlock;
+  breakBlock = function (hit) { const result = originalBreakBlock(hit); sendPlayerAction('break'); return result; };
+  const originalPlaceBlock = placeBlock;
+  placeBlock = function () { const result = originalPlaceBlock(); if (result) sendPlayerAction('place'); return result; };
+  const originalEat = eat;
+  eat = function () { const result = originalEat(); if (result) sendPlayerAction('eat'); return result; };
+  const originalAttack = attack;
+  attack = function () { const before = P.atk; const result = originalAttack(); if (before <= 0 && P.atk > 0) sendPlayerAction('hit'); return result; };
+
   const originalSetBlock = setBlock;
   setBlock = function (x, y, z, id, record = true) {
     originalSetBlock(x, y, z, id, record);
@@ -430,7 +461,7 @@
           }
         }
         if (state === 'play') {
-          const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
+          const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint, sneaking: !!(keys.ShiftLeft || keys.ShiftRight) } };
           broadcast(packet);
         }
       }
@@ -438,7 +469,7 @@
       const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz) } };
       for (const conn of links.values()) send(conn, packet);
     }
-  }, 250);
+  }, 100);
 
   $('mpCopyCode').addEventListener('click', async () => {
     if (!room) return say('Noch kein aktiver Raumcode vorhanden.');
@@ -468,7 +499,7 @@
     get connectedPlayers() { return links.size; },
     get peerId() { return peer && peer.id; }
   };
-  say('PeerJS-Client v21 bereit · Raumcodes 6–8 Zeichen');
+  say('PeerJS-Client v22 bereit · Raumcodes 6–8 Zeichen');
   updateRoomDisplay();
   if (initialJoinCode) {
     const code = initialJoinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
