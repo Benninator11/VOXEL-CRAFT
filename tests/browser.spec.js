@@ -262,7 +262,8 @@ test('Mobs gain buoyancy and swim when they enter water', async ({ page }) => {
   const result = await page.evaluate(() => {
     const d = window.DEV;
     const p = d.P;
-    const mob = d.spawnMob('pig', p.x + 3, p.y, p.z);
+    d.spawnMob('pig', p.x + 3, p.y, p.z);
+    const mob = d.mobs()[d.mobs().length - 1];
     const x = Math.floor(mob.x), y = Math.floor(mob.y + 0.3), z = Math.floor(mob.z);
     d.setBlock(x, y, z, 5);
     d.step(1 / 60);
