@@ -18,6 +18,8 @@ const files = {
 const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
+    ['water movement supports controlled ascent and diving', () => files.game.includes('Schwimmen: mehr Kontrolle') && files.game.includes('Shift taucht ab') && files.game.includes('Leertaste schwimmt nach oben')],
+    ['player combat sends validated PvP hit packets', () => files.game.includes("sendPlayerAction('pvp-hit', m.remotePeer)") && files.multi.includes("packet.type === 'pvp-hit'") && files.multi.includes('facing > 0.28')],
     ['sprint unlocks at 20 stamina instead of a 20-second timer', () => files.game.includes('P.stam >= 20') && !files.game.includes('P.stamCd = 20')],
     ['stamina HUD shows recharge progress to 20', () => files.game.includes("'Aufladen ' + Math.ceil(P.stam) + '/20'")],
     ['hotbar is enlarged on desktop and touch screens', () => files.html.includes('#hot .slot{width:58px;height:58px}') && files.html.includes('9.5vw,52px')],
