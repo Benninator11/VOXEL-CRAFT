@@ -593,7 +593,14 @@ function streamChunks(px, pz, rd, budgetMs) {
     }
   }
 }
-function remeshDirty() { for (const c of chunks.values()) if (c.dirty && c.mesh && getChunk(c.cx + 1, c.cz) && getChunk(c.cx - 1, c.cz) && getChunk(c.cx, c.cz + 1) && getChunk(c.cx, c.cz - 1)) meshChunk(c); }
+function remeshDirty(maxPerFrame = 1) {
+  let done = 0;
+  for (const c of chunks.values()) {
+    if (!c.dirty || !c.mesh || !getChunk(c.cx + 1, c.cz) || !getChunk(c.cx - 1, c.cz) || !getChunk(c.cx, c.cz + 1) || !getChunk(c.cx, c.cz - 1)) continue;
+    meshChunk(c);
+    if (++done >= maxPerFrame) break;
+  }
+}
 
 // ---------- Raycast ----------
 function raycast(ox, oy, oz, dx, dy, dz, maxD, solidOnly) {
