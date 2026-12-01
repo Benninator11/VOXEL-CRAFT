@@ -203,6 +203,7 @@
     mob.z += (p.z - mob.z) * blend;
     mob.yaw += Math.atan2(Math.sin((Number.isFinite(p.yaw) ? p.yaw : 0) - mob.yaw), Math.cos((Number.isFinite(p.yaw) ? p.yaw : 0) - mob.yaw)) * blend;
     mob.walk += Math.min(1, (p.walk || 0) / 4.3) * 0.22;
+    mob.clientId = packet.clientId || mob.clientId || packet.id;
     mob.sprinting = !!p.sprinting;
     mob.sneaking = !!p.sneaking;
     mob.actionTimer = Math.max(0, (mob.actionTimer || 0) - 0.1);
