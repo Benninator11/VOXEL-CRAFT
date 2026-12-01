@@ -254,3 +254,20 @@ test('Any tool can mine and drop blocks, while the right tool is faster', async 
   expect(result.requiredForLogs).toBe('axe');
   expect(result.requiredForDirt).toBe('shovel');
 });
+
+
+test('Mobs gain buoyancy and swim when they enter water', async ({ page }) => {
+  await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV);
+  const result = await page.evaluate(() => {
+    const d = window.DEV;
+    const p = d.P;
+    const mob = d.spawnMob('pig', p.x + 3, p.y, p.z);
+    const x = Math.floor(mob.x), y = Math.floor(mob.y + 0.3), z = Math.floor(mob.z);
+    d.setBlock(x, y, z, 5);
+    d.step(1 / 60);
+    return { water: d.getB(x, y, z, 0), vy: mob.vy };
+  });
+  expect(result.water).toBe(5);
+  expect(result.vy).toBeGreaterThan(0);
+});
