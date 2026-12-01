@@ -40,7 +40,7 @@ const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 const T = { white: 0, grassTop: 1, grassSide: 2, dirt: 3, stone: 4, sand: 5, water: 6, logSide: 7, logTop: 8, leaves: 9, planks: 10, coal: 11, iron: 12, cobble: 13, glass: 14, tntSide: 15, tntTop: 16, tntBot: 17, benchTop: 18, benchSide: 19, furnFront: 20, furnSide: 21, furnTop: 22, bedTop: 23, bedSide: 24, enchTop: 25, enchSide: 26, crack: 30, mob: 40, skin: 41 };
-const ITEMTILE = { 109: 80, 110: 81, 111: 82, 112: 83, 100: 48, 101: 49, 102: 50, 103: 51, 104: 52, 105: 53, 106: 54, 107: 55, 108: 56, 113: 57, 114: 58, 115: 84, 116: 85, 117: 86, 118: 87, 119: 88, 120: 89, 121: 90, 122: 91, 123: 53, 124: 82, 125: 49, 126: 50, 127: 54, 128: 56 };
+const ITEMTILE = { 109: 80, 110: 81, 111: 82, 112: 83, 100: 48, 101: 49, 102: 50, 103: 51, 104: 52, 105: 53, 106: 54, 107: 55, 108: 56, 113: 57, 114: 58, 115: 84, 116: 85, 117: 86, 118: 87, 119: 88, 120: 89, 121: 90, 122: 91, 123: 53, 124: 82, 125: 49, 126: 50, 127: 54, 128: 56, 129: 92, 130: 93 };
 
 function stoneBase(x, y) {
   const strata = Math.sin(x * 1.15 + Math.sin(y * 0.8) * 1.7) * 4.5;
@@ -244,6 +244,19 @@ function genTextures() {
   tile(87, (x, y) => y > 3 && y < 13 && x > 5 && x < 10 ? (y < 7 ? [255, 224, 112] : [190, 112, 36]) : [0, 0, 0, 0]);
   toolIcon(88, [176, 138, 80], 'axe'); toolIcon(89, [176, 138, 80], 'shovel');
   toolIcon(90, [226, 226, 232], 'axe'); toolIcon(91, [226, 226, 232], 'shovel');
+  const bottleIcon = (t, filled) => {
+    const glass = [186, 218, 234], edge = [104, 151, 174];
+    for (let y = 1; y <= 4; y++) for (let x = 6; x <= 9; x++) px(t, x, y, y === 1 || x === 6 || x === 9 ? edge : glass);
+    for (let y = 4; y <= 14; y++) for (let x = 4; x <= 11; x++) {
+      const rim = x === 4 || x === 11 || y === 14;
+      if (rim) px(t, x, y, edge);
+      else if (filled && y >= 8) px(t, x, y, y === 8 ? [93, 177, 235] : [42, 116, 204]);
+      else px(t, x, y, [218, 239, 248]);
+    }
+    for (let y = 5; y <= 7; y++) px(t, 6, y, [250, 255, 255]);
+    px(t, 5, 13, [250, 255, 255]);
+  };
+  bottleIcon(92, false); bottleIcon(93, true);
 
   // ---- neue Biom-Blöcke ----
   tile(60, () => jit([246, 249, 253], 5));
