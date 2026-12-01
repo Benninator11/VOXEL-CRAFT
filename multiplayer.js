@@ -10,6 +10,7 @@
   const worldAcks = new Set();
   const lastWorldSend = new Map();
   const WORLD_RESEND_MS = 1800;
+  let lastWorldStateAt = 0;
   let peer = null, role = null, room = '', sentWorld = false, remoteEdit = false;
   let pendingTimer = null, hostAttempts = 0, worldReceived = false, worldApplied = false, netRetries = 0;
   const initialJoinCode = (() => { try { return new URLSearchParams(window.location.search).get('join') || ''; } catch (_) { return ''; } })();
@@ -242,6 +243,12 @@
       return;
     }
     if (packet.type === 'world' && role === 'guest') { applyWorld(packet, conn); return; }
+    if (packet.type === 'world-state' && role === 'guest') {
+      if (Number.isFinite(packet.time)) G.t = ((packet.time % 1) + 1) % 1;
+      if (typeof packet.rain === 'boolean') W.rain = packet.rain;
+      if (Number.isFinite(packet.weatherTimer)) W.timer = Math.max(0, Math.min(600, packet.weatherTimer));
+      return;
+    }
     if (packet.type === 'player') {
       updateRemote(packet);
       if (role === 'host') broadcast(packet, conn.peer);
@@ -313,7 +320,7 @@
   function disconnect() {
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
     for (const conn of links.values()) try { conn.close(); } catch (_) {}
-    links.clear(); worldAcks.clear(); lastWorldSend.clear();
+    links.clear(); worldAcks.clear(); lastWorldSend.clear(); lastWorldStateAt = 0;
     for (const id of [...remotes.keys()]) removeRemote(id);
     if (peer) {
       const old = peer;
@@ -463,6 +470,10 @@
         if (state === 'play') {
           const packet = { type: 'player', id: localId(), clientId, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, walk: Math.hypot(P.vx, P.vz), sprinting: !!P.sprint, sneaking: !!(keys.ShiftLeft || keys.ShiftRight) } };
           broadcast(packet);
+          if (now - lastWorldStateAt >= 1000) {
+            lastWorldStateAt = now;
+            broadcast({ type: 'world-state', time: G.t, rain: W.rain, weatherTimer: W.timer });
+          }
         }
       }
     } else if (role === 'guest' && state === 'play') {
