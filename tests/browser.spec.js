@@ -56,7 +56,12 @@ test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, 
   await expect(page.locator('#movePad')).toBeVisible();
   await expect(page.locator('#lookPad')).toBeVisible();
   await expect(page.locator('#touchJump')).toBeVisible();
+  await expect(page.locator('#touchDive')).toBeVisible();
   await expect(page.locator('#touchAttack')).toBeVisible();
+  await page.locator('#touchDive').dispatchEvent('pointerdown', { pointerId: 7, bubbles: true });
+  await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(true);
+  await page.locator('#touchDive').dispatchEvent('pointerup', { pointerId: 7, bubbles: true });
+  await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(false);
   const display = await page.locator('#touchControls').evaluate(el => getComputedStyle(el).display);
   expect(display).toBe('block');
   await page.locator('#touchPause').click();
@@ -184,4 +189,55 @@ test('Multiplayer archive download contains the host room and player profiles', 
   expect(payload.world.format).toBe('VOXELCRAFT_WORLD');
   expect(payload.multiplayer.roomCode).toBe('ABCD2345');
   expect(payload.multiplayer.players.map(row => row[0])).toContain('guest-device');
+});
+
+
+test('Water bottles fill from lakes, restore thirst and water entry triggers a sip', async ({ page }) => {
+  await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV && !!window.DEV.DB?.db);
+  const result = await page.evaluate(() => {
+    const emptyIndex = window.DEV.inv.findIndex(s => s && s.id === 129);
+    if (emptyIndex < 0) throw new Error('Starter inventory has no empty bottle');
+    const p = window.DEV.P;
+    p.yaw = 0; p.pitch = 0;
+    window.DEV.setBlock(Math.floor(p.x), Math.floor(p.y + 1.62), Math.floor(p.z - 1), 5);
+    window.DEV.setHot(emptyIndex);
+    window.DEV.interact();
+    const filledIndex = window.DEV.inv.findIndex(s => s && s.id === 130);
+    const filled = filledIndex >= 0;
+    p.thirst = 6; p.inWater = false; p.waterSipCd = 0;
+    window.DEV.setBlock(Math.floor(p.x), Math.floor(p.y + 0.4), Math.floor(p.z), 5);
+    window.DEV.step(1 / 60);
+    const hydrationAfterEntry = p.thirst;
+    window.DEV.setHot(filledIndex);
+    p.thirst = 2;
+    const drank = window.DEV.eat();
+    return { filled, hydrationAfterEntry, drank, thirstAfterBottle: p.thirst,
+      emptyBottlesAfterDrink: window.DEV.countItem(129) };
+  });
+  expect(result.filled).toBe(true);
+  expect(result.hydrationAfterEntry).toBeGreaterThan(6);
+  expect(result.drank).toBe(true);
+  expect(result.thirstAfterBottle).toBeGreaterThan(2);
+  expect(result.emptyBottlesAfterDrink).toBeGreaterThan(0);
+});
+
+test('Mining time varies by block and iron ore needs at least a stone pickaxe', async ({ page }) => {
+  await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV);
+  const result = await page.evaluate(() => {
+    const d = window.DEV;
+    d.inv.fill(null);
+    d.addItem(103, 1); d.setHot(0);
+    const woodCanMineIron = d.toolCanHarvest(10);
+    d.inv[0] = { id: 113, n: 1, d: 130, e: 0 };
+    const stoneCanMineIron = d.toolCanHarvest(10);
+    return { woodCanMineIron, stoneCanMineIron, stoneHardness: d.BLOCKS[3].h,
+      ironHardness: d.BLOCKS[10].h, requiredForLogs: d.requiredTool(6), requiredForDirt: d.requiredTool(2) };
+  });
+  expect(result.woodCanMineIron).toBe(false);
+  expect(result.stoneCanMineIron).toBe(true);
+  expect(result.ironHardness).toBeGreaterThan(result.stoneHardness);
+  expect(result.requiredForLogs).toBe('axe');
+  expect(result.requiredForDirt).toBe('shovel');
 });
