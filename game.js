@@ -922,7 +922,7 @@ function step(dt) {
     // Minecraft-artiges Schwimmen: Space zieht nach oben, Shift nach unten,
     // ohne Eingabe sinkt man langsam; der Wasserwiderstand bremst die Bewegung.
     if (sneak) P.vy += (-3.0 - P.vy) * Math.min(1, dt * 7);
-    else if (keys.Space) P.vy += (3.5 - P.vy) * Math.min(1, dt * 7);
+    else if (keys.Space) P.vy += (4.2 - P.vy) * Math.min(1, dt * 7);
     else P.vy += (-0.55 - P.vy) * Math.min(1, dt * 2.4);
   }
   const k = Math.min(1, dt * (P.og ? 12 : P.inWater ? 3.2 : 3));
