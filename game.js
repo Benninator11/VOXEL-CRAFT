@@ -108,8 +108,15 @@ const KEY_ACTIONS = { forward:'KeyW', left:'KeyA', back:'KeyS', right:'KeyD', ju
 const keybinds = Object.assign({}, KEY_ACTIONS);
 try { Object.assign(keybinds, JSON.parse(localStorage.getItem('vs_keybinds') || '{}')); } catch (e) { /* ignore */ }
 let rebinding = null;
-function renderKeybinds() { document.querySelectorAll('[data-bind]').forEach((el) => { const code = keybinds[el.dataset.bind] || KEY_ACTIONS[el.dataset.bind]; el.textContent = code.replace(/^Key/,'').replace(/^Digit/,'').replace('Space','Leertaste').replace('ShiftLeft','Shift').replace('ControlLeft','Strg'); }); }
-function setKeybind(action, code) { keybinds[action] = code; try { localStorage.setItem('vs_keybinds', JSON.stringify(keybinds)); } catch (e) {} renderKeybinds(); }
+function keyLabel(code) { return ({Space:'Leertaste',ShiftLeft:'Shift',ShiftRight:'Shift rechts',ControlLeft:'Strg',ControlRight:'Strg rechts',AltLeft:'Alt',AltRight:'Alt rechts',Escape:'Esc',Enter:'Enter',Backspace:'Rücktaste',Tab:'Tab',ArrowUp:'Pfeil hoch',ArrowDown:'Pfeil runter',ArrowLeft:'Pfeil links',ArrowRight:'Pfeil rechts'})[code] || code.replace(/^Key/,'').replace(/^Digit/,''); }
+function renderKeybinds() { document.querySelectorAll('[data-bind]').forEach((el) => { const code = keybinds[el.dataset.bind] || KEY_ACTIONS[el.dataset.bind]; el.textContent = keyLabel(code); }); document.querySelectorAll('[data-bind-action]').forEach((b) => { if (!b.classList.contains('waiting')) b.title = 'Aktuell: ' + keyLabel(keybinds[b.dataset.bindAction]); }); }
+function setKeybind(action, code) { if (!Object.prototype.hasOwnProperty.call(KEY_ACTIONS, action)) return; keybinds[action] = code; try { localStorage.setItem('vs_keybinds', JSON.stringify(keybinds)); } catch (e) {} renderKeybinds(); }
+function startRebinding(action) { if (!Object.prototype.hasOwnProperty.call(KEY_ACTIONS, action)) return; rebinding = action; document.querySelectorAll('[data-bind-action]').forEach((b) => { const active = b.dataset.bindAction === action; b.classList.toggle('waiting', active); if (active) b.textContent = 'Taste drücken…'; }); }
+function stopRebinding() { rebinding = null; document.querySelectorAll('[data-bind-action]').forEach((b) => b.classList.remove('waiting')); renderKeybinds(); }
+// Capture clicks before other UI handlers so rebinding works reliably over the pause overlay.
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-bind-action]'); if (b) { e.preventDefault(); e.stopPropagation(); startRebinding(b.dataset.bindAction); } }, true);
+// Capture the next physical key before the normal gameplay handler sees it.
+window.addEventListener('keydown', (e) => { if (!rebinding) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape') { stopRebinding(); return; } if (e.code === 'Tab' || e.code === 'Unidentified') return; setKeybind(rebinding, e.code); stopRebinding(); }, true);
 let touchAxisX = 0, touchAxisY = 0;
 let mouseL = false, mouseR = false;
 
@@ -1537,12 +1544,11 @@ addEventListener('blur', () => { if (state === 'play' && !TEST) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); } });
 addEventListener('beforeunload', () => { saveGame(); });
 addEventListener('keydown', (e) => {
-  if (rebinding) { e.preventDefault(); e.stopPropagation(); if (e.code !== 'Escape') setKeybind(rebinding, e.code); rebinding = null; document.querySelectorAll('[data-bind-action]').forEach((b) => b.classList.remove('waiting')); renderKeybinds(); return; }
   if (['INPUT'].includes(e.target.tagName) && e.target.type === 'text') return;
   if (e.code === 'F3') { e.preventDefault(); $('dbg').classList.toggle('hidden'); return; }
-  if (state === 'inv' && (e.code === 'KeyE' || e.code === 'Escape')) { state = 'play'; hideAll(); lock(); saveGame(); return; }
+  if (state === 'inv' && (e.code === keybinds.inventory || e.code === 'Escape')) { state = 'play'; hideAll(); lock(); saveGame(); return; }
   if (state === 'chest' && (e.code === 'KeyE' || e.code === 'Escape')) { closeChest(); return; }
-  if (state === 'map' && (e.code === 'KeyM' || e.code === 'Escape')) { state = 'play'; hideAll(); lock(); return; }
+  if (state === 'map' && (e.code === keybinds.map || e.code === 'Escape')) { state = 'play'; hideAll(); lock(); return; }
   if (state !== 'play') { if (state === 'paused' && e.code === 'Escape') resume(); return; }
   if (e.code === 'Escape' && TEST) pause();
   if (e.code === keybinds.forward && !e.repeat) { const n = performance.now(); if (n - (P.lastW || 0) < 300) P.sprintKey = true; P.lastW = n; }
@@ -1634,7 +1640,6 @@ $('bFull').onclick = async () => { try { if (document.fullscreenElement) await d
 const bind = (id, k, num) => { $(id).oninput = (e) => { settings[k] = num ? +e.target.value : e.target.checked; saveSettings(); document.body.classList.toggle('cb', settings.cb); }; };
 bind('sRd', 'rd', 1); bind('sFog', 'fog', 1); bind('sFov', 'fov', 1); bind('sSens', 'sens', 1); bind('sVol', 'vol', 1); bind('sCb', 'cb'); bind('sRm', 'rm'); bind('sCap', 'cap');
 document.body.classList.toggle('cb', settings.cb);
-document.querySelectorAll('[data-bind-action]').forEach((b) => b.addEventListener('click', () => { rebinding = b.dataset.bindAction; b.classList.add('waiting'); b.textContent = 'Taste drücken…'; }));
 renderKeybinds();
 $('bResp').onclick = () => respawn(false); $('bTp').onclick = () => respawn(true);
 async function refreshMenu() { let has = false; try { has = !!(await DB.get('meta')); } catch (e) { has = false; } $('bCont').disabled = !has; }
