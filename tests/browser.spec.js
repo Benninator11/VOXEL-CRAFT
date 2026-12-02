@@ -333,3 +333,48 @@ test('Deep water controls support WASD movement, diving and swimming out', async
   expect(result.escapedWater).toBe(true);
   expect(result.hp).toBeGreaterThan(0);
 });
+
+
+test('Water spreads seven levels, falls down and retracts when its source is removed', async ({ page }) => {
+  await page.goto('/?test=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV && !!window.DEV.DB?.db);
+  const result = await page.evaluate(() => {
+    const d = window.DEV, p = d.P;
+    const cx = Math.floor(p.x), cz = Math.floor(p.z), y = 26;
+    // Create an isolated, level basin so terrain water cannot feed this test.
+    for (let x = cx - 8; x <= cx + 8; x++) {
+      for (let z = cz - 8; z <= cz + 8; z++) {
+        d.setBlock(x, y - 1, z, 3);
+        d.setBlock(x, y, z, 0);
+        d.setBlock(x, y + 1, z, 0);
+      }
+    }
+    d.setBlock(cx, y, cz, 5);
+    for (let i = 0; i < 32; i++) d.waterTick();
+    const flow = Array.from({ length: 8 }, (_, i) => d.getB(cx + i + 1, y, cz, 0));
+    const heights = flow.map(id => d.WATER_HEIGHT(id));
+    const eighthCell = d.getB(cx + 8, y, cz, 0);
+
+    // A separate source above an open shaft must form a full-height falling column.
+    const fx = cx - 6, fz = cz + 6;
+    d.setBlock(fx, y - 1, fz, 0);
+    d.setBlock(fx, y - 2, fz, 0);
+    d.setBlock(fx, y, fz, 5);
+    for (let i = 0; i < 5; i++) d.waterTick();
+    const waterfallTop = d.getB(fx, y - 1, fz, 0);
+    const waterfallBelow = d.getB(fx, y - 2, fz, 0);
+
+    // Remove the source and let the unsupported horizontal stream recede.
+    d.setBlock(cx, y, cz, 0);
+    for (let i = 0; i < 32; i++) d.waterTick();
+    const receded = Array.from({ length: 7 }, (_, i) => d.getB(cx + i + 1, y, cz, 0)).every(id => id === 0);
+    return { flow, heights, eighthCell, waterfallTop, waterfallBelow, receded };
+  });
+  expect(result.flow).toEqual([32, 33, 34, 35, 36, 37, 38, 0]);
+  expect(result.heights[0]).toBeGreaterThan(result.heights[6]);
+  expect(result.heights[6]).toBeGreaterThan(0);
+  expect(result.eighthCell).toBe(0);
+  expect(result.waterfallTop).toBe(39);
+  expect(result.waterfallBelow).toBe(39);
+  expect(result.receded).toBe(true);
+});
