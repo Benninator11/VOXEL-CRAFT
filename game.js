@@ -832,8 +832,8 @@ function skillUp(k) { if (G.sp < 1) return; G.sp--; G.sk[k]++; renderInv(); }
 function waterTick() {
   if (window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.role === 'guest') return 0;
   const cx = Math.floor(P.x), cz = Math.floor(P.z), radius = 8, scanRadius = 15;
-  const minY = Math.max(1, Math.floor(P.y) - 30);
-  const maxY = Math.min(CH - 2, Math.max(SEA + 12, Math.floor(P.y) + 16));
+  const minY = Math.max(1, Math.floor(P.y) - 50);
+  const maxY = CH - 1;
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const xMin = cx - scanRadius, xMax = cx + scanRadius;
   const zMin = cz - scanRadius, zMax = cz + scanRadius;
@@ -888,7 +888,7 @@ function waterTick() {
   // Die Simulation berechnet einen stabilen Zustand und wendet pro Tick nur
   // eine begrenzte Anzahl Änderungen an, damit die Framerate stabil bleibt.
   let changes = 0;
-  const maxChanges = 128;
+  const maxChanges = 32;
   for (let y = minY; y <= maxY && changes < maxChanges; y++) {
     for (let z = cz - radius; z <= cz + radius && changes < maxChanges; z++) {
       for (let x = cx - radius; x <= cx + radius && changes < maxChanges; x++) {
