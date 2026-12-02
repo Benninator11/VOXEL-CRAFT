@@ -100,7 +100,7 @@ let state = 'menu', uiDirty = true, saveErr = false;
 const G = { t: 0.08, seedStr: '', xp: 0, sp: 0, kills: 0, acts: 0, sk: { dmg: 0, stam: 0, craft: 0, luck: 0 }, bossSpawned: false };
 const P = { x: 0, y: 40, z: 0, px: 0, py: 40, pz: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, og: false, hp: 20, hunger: 20, thirst: 20, stam: 100, stamCd: 0, o2: 10, fallMax: 40, sprint: false, atk: 0, swing: 0, inv: 0, spawn: null, target: null, deathPos: null, inWater: false, head: false, drown: 0, starve: 0, step: 0, sleepMsg: 0, rcd: 0, lastW: 0, sprintKey: false };
 const W = { rain: false, timer: 150, flash: 0 };
-let mobs = [], ents = [], parts = [], fuses = [], brk = null, craftBusy = false;
+let mobs = [], ents = [], parts = [], fuses = [], brk = null, craftBusy = false, waterTimer = 0;
 const chestData = new Map(), craftGrid = new Array(9).fill(null);
 let activeChestKey = null;
 const keys = {};
@@ -509,7 +509,7 @@ function explode(x, y, z, r) {
     if (b === 0 || by < 1) continue;
     if (b === 13) { fuses.push({ x: bx, y: by, z: bz, t: 0.4 + rnd() * 0.5 }); }
     else if (b === 31) { dropChestContents(bx, by, bz); if (rnd() < 0.9) spawnItem(bx + 0.5, by + 0.5, bz + 0.5, 31, 1, 0, 0); }
-    else if (b !== 5 && rnd() < 0.9 && rnd() < 0.15 && b < 100) spawnItem(bx + 0.5, by + 0.5, bz + 0.5, b === 1 ? 2 : b === 3 ? 11 : b, 1, 0, 0);
+    else if (!WATER(b) && rnd() < 0.9 && rnd() < 0.15 && b < 100) spawnItem(bx + 0.5, by + 0.5, bz + 0.5, b === 1 ? 2 : b === 3 ? 11 : b, 1, 0, 0);
     setBlock(bx, by, bz, 0);
   }
   burst(x, y, z, [0.9, 0.5, 0.1], 40);
@@ -572,7 +572,7 @@ function spawner(dt) {
   const ch = getChunk(Math.floor(x) >> 4, Math.floor(z) >> 4);
   if (ch) {
     const y = surfaceY(x, z), top = getB(Math.floor(x), y - 1, Math.floor(z)), biome = ch.bm[(Math.floor(z) & 15) * 16 + (Math.floor(x) & 15)];
-    if (top !== 5 && top !== 19 && y < CH - 2) {
+    if (!WATER(top) && top !== 19 && y < CH - 2) {
       if (isNight()) {
         if (hostile < 8 && biome !== 10) {
           const t = (biome === 1 || biome === 5 || biome === 6) && rnd() < 0.12 ? 'bear' : HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)]; spawnMob(t, x, y + 0.1, z);
@@ -629,8 +629,8 @@ function updateMobs(dt) {
     }
     if (wx || wz) { if (face === null || def.kind === 'creeper' || (def.kind === 'ranged' && false)) face = Math.atan2(wx, wz); }
     if (face !== null) m.yaw += wrapA(face - m.yaw) * Math.min(1, dt * 9);
-    const inW = getB(Math.floor(m.x), Math.floor(m.y + 0.3), Math.floor(m.z)) === 5;
-    const headW = getB(Math.floor(m.x), Math.floor(m.y + def.h * 0.82), Math.floor(m.z)) === 5;
+    const inW = waterContains(m.x, m.y + 0.3, m.z);
+    const headW = waterContains(m.x, m.y + def.h * 0.82, m.z);
     if (m.hurt <= 0) { const swimSpeed = inW ? spd * 0.78 : spd; m.vx += (wx * swimSpeed - m.vx) * Math.min(1, dt * (inW ? 4.5 : 8)); m.vz += (wz * swimSpeed - m.vz) * Math.min(1, dt * (inW ? 4.5 : 8)); }
     if (m.type === 'bat') { const targetY = Math.max(2, P.y + 2.5 + Math.sin(G.t * 5 + m.x) * 1.2); m.vy = clamp((targetY - m.y) * 2, -4, 4); }
     else if (inW) { const swimTarget = headW ? 2.6 : 0.65; m.vy += (swimTarget - m.vy) * Math.min(1, dt * 3.2); m.vy = clamp(m.vy, -1.6, 2.6); }
@@ -687,7 +687,7 @@ function placeBlock() {
   const s = held(), t = P.target; if (!s || !t || s.id >= 100) return false;
   const x = t.x + t.nx, y = t.y + t.ny, z = t.z + t.nz;
   if (y < 0 || y >= CH) return false;
-  const cur = getB(x, y, z, 3); if (cur !== 0 && cur !== 5 && !PLANT(cur)) return false;
+  const cur = getB(x, y, z, 3); if (cur !== 0 && !WATER(cur) && !PLANT(cur)) return false;
   if (isSolid(s.id) && x + 1 > P.x - 0.3 && x < P.x + 0.3 && y + 1 > P.y && y < P.y + 1.8 && z + 1 > P.z - 0.3 && z < P.z + 0.3) return false;
   setBlock(x, y, z, s.id); s.n--; if (!s.n) inv[hot] = null; uiDirty = true; sfx('place'); return true;
 }
@@ -700,7 +700,7 @@ function eat() {
 }
 function lookingAtWater() {
   const d = dirVec();
-  for (let t = 0.3; t < 4.5; t += 0.1) { const x = Math.floor(P.x + d[0] * t), y = Math.floor(P.y + 1.62 + d[1] * t), z = Math.floor(P.z + d[2] * t), b = getB(x, y, z, 0); if (b === 5) return true; if (isSolid(b)) return false; }
+  for (let t = 0.3; t < 4.5; t += 0.1) { const x = P.x + d[0] * t, y = P.y + 1.62 + d[1] * t, z = P.z + d[2] * t, b = getB(Math.floor(x), Math.floor(y), Math.floor(z), 0); if (waterContains(x, y, z)) return true; if (isSolid(b)) return false; }
   return false;
 }
 function interact() {
@@ -825,8 +825,78 @@ function repairHeld() {
 }
 function skillUp(k) { if (G.sp < 1) return; G.sp--; G.sk[k]++; renderInv(); }
 
+// ---------- Flüssigkeits-Simulation ----------
+// Quellen (Block 5) breiten sich bis Level 7 aus. Wasser 39 bildet
+// senkrechte Wasserfälle; die Level-Blöcke 32–38 werden bei Verlust
+// ihrer Quelle wieder entfernt.
+function waterTick() {
+  if (window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.role === 'guest') return 0;
+  const cx = Math.floor(P.x), cz = Math.floor(P.z), radius = 8;
+  const maxY = Math.min(CH - 2, SEA + 12), maxChanges = 8;
+  let changes = 0;
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let y = 1; y <= maxY && changes < maxChanges; y++) {
+    for (let z = cz - radius; z <= cz + radius && changes < maxChanges; z++) {
+      for (let x = cx - radius; x <= cx + radius && changes < maxChanges; x++) {
+        let id = getB(x, y, z, 0);
+        if (!WATER(id)) continue;
+        const above = getB(x, y + 1, z, 0);
+        const below = getB(x, y - 1, z, 0);
+        const falling = id === 39;
+        if (id >= 32 && id <= 38) {
+          let best = 99;
+          for (const [dx, dz] of dirs) {
+            const side = getB(x + dx, y, z + dz, 0);
+            if (WATER(side)) {
+              const level = side === 39 ? 0 : WATER_LEVEL(side);
+              if (level < WATER_LEVEL(id)) best = Math.min(best, level + 1);
+            }
+          }
+          if (WATER(above)) best = Math.min(best, 1);
+          if (best === 99 || best > 7) {
+            setBlock(x, y, z, 0); changes++; continue;
+          }
+          if (WATER(above)) {
+            setBlock(x, y, z, 39); id = 39; changes++;
+          } else if (best < WATER_LEVEL(id)) {
+            setBlock(x, y, z, 31 + best); id = 31 + best; changes++;
+          }
+        } else if (falling && !WATER(above)) {
+          let fed = false;
+          for (const [dx, dz] of dirs) if (WATER(getB(x + dx, y, z + dz, 0))) { fed = true; break; }
+          if (!fed) { setBlock(x, y, z, 0); changes++; continue; }
+        }
+        // Fließendes Wasser fällt zuerst nach unten, bevor es sich seitlich verteilt.
+        if (below === 0 || PLANT(below)) {
+          if (!WATER(below)) { setBlock(x, y - 1, z, 39); changes++; }
+          continue;
+        }
+        const level = id === 5 || id === 39 ? 0 : WATER_LEVEL(id);
+        const nextLevel = level + 1;
+        if (nextLevel > 7) continue;
+        for (const [dx, dz] of dirs) {
+          if (changes >= maxChanges) break;
+          const nx = x + dx, nz = z + dz, side = getB(nx, y, nz, 0);
+          if (side === 0 || PLANT(side)) {
+            setBlock(nx, y, nz, 31 + nextLevel); changes++;
+          } else if (WATER(side) && side !== 5 && side !== 39 && WATER_LEVEL(side) > nextLevel) {
+            setBlock(nx, y, nz, 31 + nextLevel); changes++;
+          }
+        }
+      }
+    }
+  }
+  return changes;
+}
+function updateWater(dt) {
+  if (state !== 'play' || (window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.role === 'guest')) return;
+  waterTimer += dt;
+  if (waterTimer >= 0.4) { waterTimer = 0; waterTick(); }
+}
+
 // ---------- Spieler-Update ----------
 function step(dt) {
+  updateWater(dt);
   if (!window.VoxelCraftMultiplayer || window.VoxelCraftMultiplayer.role !== 'guest') G.t = (G.t + dt / 600) % 1;
   P.px = P.x; P.py = P.y; P.pz = P.z;
   P.atk -= dt; P.inv -= dt; P.swing = Math.max(0, P.swing - dt * 4);
@@ -842,23 +912,24 @@ function step(dt) {
   const wasInWater = !!P.inWater;
   // Wasser zählt bereits, wenn irgendein Teil des Spielerkörpers darin steckt.
   // So bleibt die Schwimmsteuerung auch in tiefem Wasser und direkt an der Oberfläche aktiv.
-  const waterAt = (height) => getB(Math.floor(P.x), Math.floor(P.y + height), Math.floor(P.z), 0) === 5;
+  const waterAt = (height) => waterContains(P.x, P.y + height, P.z);
   P.inWater = waterAt(0.25) || waterAt(0.9) || waterAt(1.5);
   P.head = waterAt(1.62);
   if (P.inWater) {
     // WASD steuert die horizontale Bewegung; Space gibt einen kräftigen Schwimmstoß,
     // damit man auch aus tiefem Wasser und über die Wasseroberfläche herauskommt.
-    spd = P.sprint ? 5.2 : 4.0;
-    if (sneak) P.vy = Math.max(-5.5, P.vy - 12 * dt); // Shift taucht ab.
-    else if (keys.Space) P.vy = Math.min(8.5, Math.max(P.vy, 3.2) + 24 * dt);
-    else P.vy += (P.head ? 3.8 : 1.5) * dt; // leichter Auftrieb zur Oberfläche.
-    P.vy *= Math.max(0, 1 - dt * 0.65);
+    spd = P.sprint ? 3.6 : 2.7;
+    // Minecraft-artiges Schwimmen: Space zieht nach oben, Shift nach unten,
+    // ohne Eingabe sinkt man langsam; der Wasserwiderstand bremst die Bewegung.
+    if (sneak) P.vy += (-3.0 - P.vy) * Math.min(1, dt * 7);
+    else if (keys.Space) P.vy += (3.5 - P.vy) * Math.min(1, dt * 7);
+    else P.vy += (-0.55 - P.vy) * Math.min(1, dt * 2.4);
   }
-  const k = Math.min(1, dt * (P.og ? 12 : P.inWater ? 4.5 : 3));
+  const k = Math.min(1, dt * (P.og ? 12 : P.inWater ? 3.2 : 3));
   P.vx += (wx * spd - P.vx) * k; P.vz += (wz * spd - P.vz) * k;
   if (keys.Space && !P.inWater && P.og) P.vy = 8.6;
   if (!P.inWater) P.vy -= 28 * dt;
-  if (P.inWater) P.vy = clamp(P.vy, -5.5, 8.5);
+  if (P.inWater) P.vy = clamp(P.vy, -3.4, 4.2);
   if (P.vy < -45) P.vy = -45;
   const wasG = P.og; moveBody(P, 0.6, 1.8, dt);
   if (!P.og && !P.inWater) P.fallMax = Math.max(P.fallMax, P.y); else if (P.inWater) P.fallMax = P.y;
@@ -1586,7 +1657,7 @@ requestAnimationFrame(frame);
 })();
 
 // Dev-Konsole
-window.DEV = { P, G, W, inv, ITEMS, BLOCKS, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
+window.DEV = { P, G, W, inv, ITEMS, BLOCKS, WATER, WATER_LEVEL, WATER_HEIGHT, waterContains, waterTick, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
 window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
