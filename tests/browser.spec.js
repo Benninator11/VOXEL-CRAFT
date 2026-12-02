@@ -156,10 +156,21 @@ test('World can be exported and imported as JSON', async ({ page }) => {
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^voxelcraft-.*\.json$/);
   const path = await download.path();
+  await page.evaluate(() => {
+    window.__worldImportToastSeen = false;
+    const toast = document.getElementById('toast');
+    const observer = new MutationObserver(() => {
+      if (toast.textContent.includes('Welt erfolgreich importiert')) {
+        window.__worldImportToastSeen = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(toast, { childList: true, characterData: true, subtree: true });
+  });
   page.on('dialog', dialog => dialog.accept());
   await page.locator('#worldImportFile').setInputFiles(path);
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
-  await expect(page.locator('#toast')).toContainText('Welt erfolgreich importiert');
+  await expect.poll(() => page.evaluate(() => window.__worldImportToastSeen)).toBe(true);
 });
 
 test('Multiplayer archive download contains the host room and player profiles', async ({ page }) => {
@@ -271,4 +282,54 @@ test('Mobs gain buoyancy and swim when they enter water', async ({ page }) => {
   });
   expect(result.water).toBe(5);
   expect(result.vy).toBeGreaterThan(0);
+});
+
+
+test('Deep water controls support WASD movement, diving and swimming out', async ({ page }) => {
+  await startWorld(page);
+  const result = await page.evaluate(() => {
+    const d = window.DEV, p = d.P;
+    const cx = Math.floor(p.x), cz = Math.floor(p.z), waterFloor = 46, waterTop = 62;
+    // Create a broad, deep pool around the player in the already-loaded chunk.
+    for (let x = cx - 4; x <= cx + 4; x++) {
+      for (let z = cz - 4; z <= cz + 4; z++) {
+        for (let y = waterFloor; y <= waterTop; y++) d.setBlock(x, y, z, 5);
+      }
+    }
+    p.x = cx + 0.5; p.y = 52; p.z = cz + 0.5;
+    p.yaw = 0; p.pitch = 0; p.vx = p.vy = p.vz = 0; p.og = false; p.stam = 100;
+    d.keys.KeyW = d.keys.KeyA = d.keys.KeyS = d.keys.KeyD = false;
+    d.keys.Space = d.keys.ShiftLeft = d.keys.ShiftRight = d.keys.ControlLeft = false;
+    d.set('play');
+
+    const startZ = p.z;
+    d.keys.KeyW = true;
+    for (let i = 0; i < 18; i++) d.step(1 / 60);
+    d.keys.KeyW = false;
+    const movedWithW = p.z < startZ - 0.15;
+
+    const beforeDive = p.y;
+    p.vy = 0;
+    d.keys.ShiftLeft = true;
+    for (let i = 0; i < 18; i++) d.step(1 / 60);
+    d.keys.ShiftLeft = false;
+    const divedWithShift = p.y < beforeDive - 0.15;
+
+    const beforeRise = p.y;
+    p.vy = 0;
+    d.keys.Space = true;
+    for (let i = 0; i < 180; i++) d.step(1 / 60);
+    d.keys.Space = false;
+    d.step(1 / 60);
+    return {
+      movedWithW, divedWithShift, beforeRise, afterRise: p.y,
+      escapedWater: !p.inWater && !p.head && p.y > waterTop + 0.5,
+      oxygen: p.o2, hp: p.hp
+    };
+  });
+  expect(result.movedWithW).toBe(true);
+  expect(result.divedWithShift).toBe(true);
+  expect(result.afterRise).toBeGreaterThan(result.beforeRise + 5);
+  expect(result.escapedWater).toBe(true);
+  expect(result.hp).toBeGreaterThan(0);
 });
