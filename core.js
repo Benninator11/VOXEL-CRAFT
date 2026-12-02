@@ -387,7 +387,7 @@ function buildMesh(ch) {
   const solidAt = (x, y, z) => {
     if (y < 0) return true; if (y >= CH) return false;
     const id = x >= 0 && x < CS && z >= 0 && z < CS ? b[idx(x, y, z)] : getB(ox + x, y, oz + z, 0);
-    return id !== 0 && id !== 5 && id !== 12 && !PLANT(id);
+    return id !== 0 && !WATER(id) && id !== 12 && !PLANT(id);
   };
   const ao4 = [0, 0, 0, 0], p = [0, 0, 0];
   for (let y = 0; y < CH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
@@ -418,7 +418,7 @@ function buildMesh(ch) {
       for (let q = 0; q < 4; q++) {
         const v = vs[q];
         let ao = 3;
-        if (id !== 5) {
+        if (!isWater) {
           const sa = v[ta] ? 1 : -1, sb = v[tb] ? 1 : -1;
           p[0] = nx; p[1] = ny; p[2] = nz;
           const bx = [nx, ny, nz];
@@ -649,7 +649,7 @@ function raycast(ox, oy, oz, dx, dy, dz, maxD, solidOnly) {
   let nx = 0, ny = 0, nz = 0, t = 0;
   while (t <= maxD) {
     const b = getB(x, y, z, 0);
-    if (solidOnly ? isSolid(b) : b !== 0 && b !== 5) return { x, y, z, nx, ny, nz, t, b };
+    if (solidOnly ? isSolid(b) : b !== 0 && !WATER(b)) return { x, y, z, nx, ny, nz, t, b };
     if (tx < ty && tx < tz) { x += sx; t = tx; tx += tdx; nx = -sx; ny = 0; nz = 0; }
     else if (ty < tz) { y += sy; t = ty; ty += tdy; nx = 0; ny = -sy; nz = 0; }
     else { z += sz; t = tz; tz += tdz; nx = 0; ny = 0; nz = -sz; }
