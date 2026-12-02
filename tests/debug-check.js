@@ -62,7 +62,7 @@ const checks = [
     ['mobile dive control exists', () => files.html.includes('id="touchDive"') && files.html.includes('.touch-btn.dive')],
     ['multiplayer script cache token is current', () => files.html.includes('multiplayer.js?v=28')],
     ['service worker cache is refreshed', () => files.sw.includes('voxel-v41')],
-    ['water, mob swimming and mining browser regressions are present', () => files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
+    ['water, deep-water swimming, mob swimming and mining browser regressions are present', () => files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Deep water controls support WASD movement') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
     ['multiplayer regression suite covers avatar, mob, block and clock sync', () => ['Guest restores the host avatar', 'authoritative mob snapshots', 'Guest applies host mob snapshots', 'remote block edits', 'Guest clock follows the host'].every(s => files.multiplayerTests.includes(s))]
   ],
   [
