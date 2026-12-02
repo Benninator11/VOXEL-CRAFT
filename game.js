@@ -583,7 +583,7 @@ function spawner(dt) {
           const t = special || ((biome === 1 || biome === 5 || biome === 6) && rnd() < 0.12 ? 'bear' : HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)]); spawnMob(t, x, y + 0.1, z);
           if (!G.bossSpawned && G.kills >= 5 && rnd() < 0.2) { spawnMob('boss', x, y + 0.1, z); G.bossSpawned = true; note('Ein Nachtkoloss erscheint!', 4000); }
         }
-      } else if (passive < 9 && PASSIVE_BY_BIOME[biome] && (top === 1 || top === 30 || top === 18)) {
+      } else if (passive < 9 && PASSIVE_BY_BIOME[biome] && (top === 1 || top === 30 || top === 18 || top === 29)) {
         const l = PASSIVE_BY_BIOME[biome]; spawnMob(l[Math.floor(rnd() * l.length)], x, y + 0.1, z);
       }
     }
