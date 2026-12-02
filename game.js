@@ -840,21 +840,25 @@ function step(dt) {
   if (!moving || P.stam <= 0) P.sprint = false;
   let spd = sneak ? 1.8 : P.sprint ? 6.6 : 4.3;
   const wasInWater = !!P.inWater;
-  P.inWater = getB(Math.floor(P.x), Math.floor(P.y + 0.4), Math.floor(P.z), 0) === 5;
-  P.head = getB(Math.floor(P.x), Math.floor(P.y + 1.62), Math.floor(P.z), 0) === 5;
+  // Wasser zählt bereits, wenn irgendein Teil des Spielerkörpers darin steckt.
+  // So bleibt die Schwimmsteuerung auch in tiefem Wasser und direkt an der Oberfläche aktiv.
+  const waterAt = (height) => getB(Math.floor(P.x), Math.floor(P.y + height), Math.floor(P.z), 0) === 5;
+  P.inWater = waterAt(0.25) || waterAt(0.9) || waterAt(1.5);
+  P.head = waterAt(1.62);
   if (P.inWater) {
-    // Schwimmen: mehr Kontrolle in alle Richtungen, sanfte Wasserträgheit.
-    spd = P.sprint ? 4.8 : 3.15;
-    if (sneak) P.vy -= 9 * dt; // Shift taucht ab.
-    else if (keys.Space) P.vy += 15 * dt; // Leertaste schwimmt nach oben.
-    else P.vy += (P.head ? 5.5 : 2.2) * dt; // leichter Auftrieb zur Oberfläche.
-    P.vy *= Math.max(0, 1 - dt * 1.35);
+    // WASD steuert die horizontale Bewegung; Space gibt einen kräftigen Schwimmstoß,
+    // damit man auch aus tiefem Wasser und über die Wasseroberfläche herauskommt.
+    spd = P.sprint ? 5.2 : 4.0;
+    if (sneak) P.vy = Math.max(-5.5, P.vy - 12 * dt); // Shift taucht ab.
+    else if (keys.Space) P.vy = Math.min(8.5, Math.max(P.vy, 3.2) + 24 * dt);
+    else P.vy += (P.head ? 3.8 : 1.5) * dt; // leichter Auftrieb zur Oberfläche.
+    P.vy *= Math.max(0, 1 - dt * 0.65);
   }
   const k = Math.min(1, dt * (P.og ? 12 : P.inWater ? 4.5 : 3));
   P.vx += (wx * spd - P.vx) * k; P.vz += (wz * spd - P.vz) * k;
   if (keys.Space && !P.inWater && P.og) P.vy = 8.6;
   if (!P.inWater) P.vy -= 28 * dt;
-  if (P.inWater) P.vy = clamp(P.vy, -3.2, 4.2);
+  if (P.inWater) P.vy = clamp(P.vy, -5.5, 8.5);
   if (P.vy < -45) P.vy = -45;
   const wasG = P.og; moveBody(P, 0.6, 1.8, dt);
   if (!P.og && !P.inWater) P.fallMax = Math.max(P.fallMax, P.y); else if (P.inWater) P.fallMax = P.y;
