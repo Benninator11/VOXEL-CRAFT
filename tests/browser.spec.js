@@ -341,12 +341,13 @@ test('Water spreads seven levels, falls down and retracts when its source is rem
   const result = await page.evaluate(() => {
     const d = window.DEV, p = d.P;
     const cx = Math.floor(p.x), cz = Math.floor(p.z), y = 26;
-    // Create an isolated, level basin so terrain water cannot feed this test.
-    for (let x = cx - 8; x <= cx + 8; x++) {
-      for (let z = cz - 8; z <= cz + 8; z++) {
+    // Create an isolated, level basin with a roof and walls so generated
+    // terrain water cannot feed the test from outside.
+    for (let x = cx - 9; x <= cx + 9; x++) {
+      for (let z = cz - 9; z <= cz + 9; z++) {
+        const wall = Math.abs(x - cx) === 9 || Math.abs(z - cz) === 9;
         d.setBlock(x, y - 1, z, 3);
-        d.setBlock(x, y, z, 0);
-        d.setBlock(x, y + 1, z, 0);
+        for (let yy = y; yy <= y + 14; yy++) d.setBlock(x, yy, z, wall ? 3 : 0);
       }
     }
     d.setBlock(cx, y, cz, 5);
@@ -366,6 +367,7 @@ test('Water spreads seven levels, falls down and retracts when its source is rem
 
     // Remove the source and let the unsupported horizontal stream recede.
     d.setBlock(cx, y, cz, 0);
+    d.setBlock(fx, y, fz, 0);
     for (let i = 0; i < 32; i++) d.waterTick();
     const receded = Array.from({ length: 7 }, (_, i) => d.getB(cx + i + 1, y, cz, 0)).every(id => id === 0);
     return { flow, heights, eighthCell, waterfallTop, waterfallBelow, receded };
