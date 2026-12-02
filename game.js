@@ -1302,11 +1302,12 @@ function render(alpha) {
   if (!menu && (state === 'play' || state === 'paused')) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const bob = settings.rm ? 0 : Math.sin(performance.now() / 160) * 0.012 * Math.min(1, Math.hypot(P.vx, P.vz) / 4);
-    const sw = Math.sin((1 - P.swing) * Math.PI) * (P.swing > 0 ? 1 : 0);
+    const sw = Math.min(1, Math.sin((1 - P.swing) * Math.PI) * (P.swing > 0 ? 1 : 0) + (P.critFx || 0) * 0.8);
+    const useFx = Math.max(P.eatFx || 0, P.placeFx || 0), handLift = (P.eatFx || 0) * 0.9 + (P.placeFx || 0) * 0.55;
     const held0 = held(), isItem = held0 && held0.id >= 100, tool = held0 && ITEMS[held0.id] && ITEMS[held0.id].tool;
     gl.uniform3f(U.cam, 0, 0, 0); gl.uniform1f(U.fn, 1e5); gl.uniform1f(U.ff, 1e6); gl.uniform1f(U.light, 0.6 + 0.4 * k);
     // Arm
-    const HA = mul(trans(0.36, -0.4 + bob, -0.35), mul(rotX(-0.15 - sw * 0.9), rotY(-0.12)));
+    const HA = mul(trans(0.36, -0.4 + bob + handLift, -0.35 + useFx * 0.16), mul(rotX(-0.15 - sw * 0.9 - handLift * 1.7), rotY(-0.12)));
     gl.uniformMatrix4fv(U.m, false, mul(proj, HA));
     const arm = []; pushBox(arm, -0.06, -0.07, -0.1, 0.06, 0.05, 0.4, [1, 1, 1], T.skin); drawDyn(arm);
     if (held0) {
