@@ -533,9 +533,13 @@ const MOBS = {
   bear: { n: 'Wald-Bär', w: 1.05, h: 1.45, hp: 34, spd: 2.1, col: [0.32, 0.19, 0.1], dmg: 5, xp: 12, kind: 'melee', hostile: true },
   slime: { n: 'Schleim', w: 0.9, h: 0.9, hp: 18, spd: 1.7, col: [0.28, 0.78, 0.42], dmg: 2, xp: 7, kind: 'melee', hostile: true },
   bat: { n: 'Fledermaus', w: 0.55, h: 0.45, hp: 5, spd: 2.8, col: [0.22, 0.18, 0.28], xp: 2, kind: 'passive' },
+  deer: { n: 'Hirsch', w: 0.85, h: 1.45, hp: 14, spd: 3.2, col: [0.62, 0.39, 0.2], xp: 3, kind: 'passive' },
+  owl: { n: 'Eule', w: 0.65, h: 0.75, hp: 7, spd: 2.6, col: [0.58, 0.43, 0.27], xp: 3, kind: 'passive' },
+  mushroom: { n: 'Pilzwächter', w: 1.05, h: 1.55, hp: 38, spd: 1.65, col: [0.72, 0.28, 0.55], dmg: 4, xp: 18, kind: 'melee', hostile: true },
+  ember: { n: 'Feuergeist', w: 0.65, h: 1.25, hp: 22, spd: 2.9, col: [1, 0.38, 0.12], dmg: 3, xp: 12, kind: 'melee', hostile: true },
 };
 const HOSTILE_POOL = ['zombie', 'zombie', 'zombie', 'skeleton', 'skeleton', 'spider', 'spider', 'creeper', 'creeper', 'slime'];
-const PASSIVE_BY_BIOME = { 0: ['cow', 'sheep', 'pig', 'chicken'], 1: ['pig', 'cow', 'chicken', 'fox'], 3: ['sheep'], 4: ['sheep', 'fox'], 5: ['sheep', 'pig', 'fox'], 6: ['chicken', 'pig'], 7: ['cow', 'sheep'], 9: ['pig', 'cow', 'fox'] };
+const PASSIVE_BY_BIOME = { 0: ['cow', 'sheep', 'pig', 'chicken'], 1: ['pig', 'cow', 'chicken', 'fox', 'deer'], 3: ['sheep'], 4: ['sheep', 'fox'], 5: ['sheep', 'pig', 'fox'], 6: ['chicken', 'pig'], 7: ['cow', 'sheep'], 9: ['pig', 'cow', 'fox'], 13: ['deer', 'owl', 'fox'], 15: ['owl', 'chicken'] };
 let arrows = [];
 const wrapA = (a) => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
 function spawnMob(type, x, y, z) { mobs.push({ type, x, y, z, vx: 0, vy: 0, vz: 0, hp: MOBS[type].hp, cd: 0, wt: 0, dx: 0, dz: 0, og: false, hurt: 0, flee: 0, fleeX: 0, fleeZ: 0, hitH: false, yaw: rnd() * 6.28, walk: 0, fuse: 0, shoot: 1 + rnd() * 2, side: rnd() < 0.5 ? 1 : -1, angry: false }); }
@@ -575,7 +579,8 @@ function spawner(dt) {
     if (!WATER(top) && top !== 19 && y < CH - 2) {
       if (isNight()) {
         if (hostile < 8 && biome !== 10) {
-          const t = (biome === 1 || biome === 5 || biome === 6) && rnd() < 0.12 ? 'bear' : HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)]; spawnMob(t, x, y + 0.1, z);
+          const special = biome === 14 && rnd() < 0.42 ? 'ember' : biome === 15 && rnd() < 0.22 ? 'mushroom' : null;
+          const t = special || ((biome === 1 || biome === 5 || biome === 6) && rnd() < 0.12 ? 'bear' : HOSTILE_POOL[Math.floor(rnd() * HOSTILE_POOL.length)]); spawnMob(t, x, y + 0.1, z);
           if (!G.bossSpawned && G.kills >= 5 && rnd() < 0.2) { spawnMob('boss', x, y + 0.1, z); G.bossSpawned = true; note('Ein Nachtkoloss erscheint!', 4000); }
         }
       } else if (passive < 9 && PASSIVE_BY_BIOME[biome] && (top === 1 || top === 30 || top === 18)) {
@@ -1166,22 +1171,26 @@ function drawMob(dyn, m) {
     L(-0.155, 0.34, 0.02, -0.145, 0.48, 0.16, [0.78, 0.78, 0.76]);
     L(0.145, 0.34, 0.02, 0.155, 0.48, 0.16, [0.78, 0.78, 0.76]);
     L(-0.1, 0, -0.03 + sw * 0.1, -0.06, 0.25, 0.01 + sw * 0.1, [0.95, 0.7, 0.1]); L(0.06, 0, -0.03 - sw * 0.1, 0.1, 0.25, 0.01 - sw * 0.1, [0.95, 0.7, 0.1]);
-  } else if (t === 'fox' || t === 'bear') {
-    const c=d.col,k=t==='bear'?1.25:0.78;
+  } else if (t === 'fox' || t === 'bear' || t === 'deer') {
+    const c=d.col,k=t==='bear'?1.25:t==='deer'?1.0:0.78;
     L(-0.38*k,0.25*k,-0.42*k,0.38*k,0.78*k,0.38*k,c);
     L(-0.25*k,0.48*k,0.28*k,0.25*k,0.9*k,0.72*k,[c[0]*1.12,c[1]*1.9,c[2]*1.6]);
     L(-0.18*k,0.58*k,0.68*k,-0.1*k,0.66*k,0.72*k,[0.04,0.03,0.02]);
     L(0.1*k,0.58*k,0.68*k,0.18*k,0.66*k,0.72*k,[0.04,0.03,0.02]);
     for(const [lx,lz,ph] of [[-0.24,-0.3,1],[0.24,-0.3,-1],[-0.24,0.28,-1],[0.24,0.28,1]]) L(lx*k-0.07,0,lz*k-0.07+sw*0.12*ph,lx*k+0.07,0.28*k,lz*k+0.07+sw*0.12*ph,c);
     if(t==='fox'){L(-0.16,0.72,0.36,-0.08,1.02,0.48,[0.88,0.38,0.12]);L(0.08,0.72,0.36,0.16,1.02,0.48,[0.88,0.38,0.12]);}
-  } else if (t === 'slime') {
+    if(t==='deer'){L(-0.24,0.9,0.62,-0.18,1.48,0.68,[0.42,0.25,0.12]);L(0.18,0.9,0.62,0.24,1.48,0.68,[0.42,0.25,0.12]);L(-0.25,1.34,0.62,-0.2,1.62,0.66,[0.82,0.72,0.52]);L(0.2,1.34,0.62,0.25,1.62,0.66,[0.82,0.72,0.52]);}
+  } else if (t === 'slime' || t === 'mushroom') {
     const bob=Math.sin(m.walk*1.8)*0.06,c=d.col;
     L(-0.42,0.05+bob,-0.42,0.42,0.82+bob,0.42,c);
     L(-0.24,0.48+bob,0.425,-0.08,0.64+bob,0.44,[0.04,0.12,0.06]);
     L(0.08,0.48+bob,0.425,0.24,0.64+bob,0.44,[0.04,0.12,0.06]);
     L(-0.1,0.22+bob,0.43,0.1,0.3+bob,0.45,[0.08,0.2,0.1]);
-  } else if (t === 'bat') {
+    if(t==='mushroom'){L(-0.48,0.72+bob,-0.48,0.48,1.08+bob,0.48,[0.68,0.18,0.42]);L(-0.12,0.82+bob,0.49,-0.02,0.92+bob,0.51,[1,0.92,0.82]);L(0.12,0.82+bob,0.49,0.22,0.92+bob,0.51,[1,0.92,0.82]);}
+  } else if (t === 'bat' || t === 'owl' || t === 'ember') {
     const flap=Math.sin(m.walk*5)*0.22,c=d.col;
+    if(t==='owl'){L(-0.28,0.08,-0.12,0.28,0.68,0.2,c);L(-0.18,0.52,0.18,0.18,0.82,0.38,[0.9,0.82,0.64]);L(-0.12,0.65,0.385,-0.04,0.73,0.4,[0.03,0.03,0.03]);L(0.04,0.65,0.385,0.12,0.73,0.4,[0.03,0.03,0.03]);L(-0.04,0.5,0.4,0.04,0.6,0.48,[1,0.65,0.12]);return;}
+    if(t==='ember'){L(-0.22,0.12,-0.12,0.22,0.9,0.12,c);L(-0.34,0.32,-0.04,-0.2,0.68,0.04,[1,0.68,0.16]);L(0.2,0.32,-0.04,0.34,0.68,0.04,[1,0.68,0.16]);L(-0.12,0.66,0.13,-0.04,0.76,0.15,[1,0.95,0.55]);L(0.04,0.66,0.13,0.12,0.76,0.15,[1,0.95,0.55]);return;}
     L(-0.12,0.12,-0.12,0.12,0.48,0.12,c);
     L(-0.52-flap,0.18,-0.04,-0.12,0.32,0.04,[0.3,0.25,0.38]);
     L(0.12,0.18,-0.04,0.52+flap,0.32,0.04,[0.3,0.25,0.38]);
