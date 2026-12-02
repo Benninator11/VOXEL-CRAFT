@@ -36,9 +36,20 @@ const BLOCKS = [
   { n: 'Heller Ton', c: [0.84, 0.7, 0.55], h: 1.2 },
   { n: 'Trockengras', c: [0.65, 0.65, 0.3], h: 0.6 },
   { n: 'Truhe', c: [0.48, 0.3, 0.14], h: 2.5 },
+  { n: 'Fließwasser 1', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Fließwasser 2', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Fließwasser 3', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Fließwasser 4', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Fließwasser 5', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Fließwasser 6', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Fließwasser 7', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Fallendes Wasser', c: [0.2, 0.4, 0.85], h: 99 },
 ];
 const PLANT = (b) => b >= 26 && b <= 28;
-const isSolid = (b) => b !== 0 && b !== 5 && !PLANT(b);
+const WATER = (b) => b === 5 || (b >= 32 && b <= 39);
+const WATER_LEVEL = (b) => b === 5 || b === 39 ? 0 : WATER(b) ? b - 31 : 8;
+const WATER_HEIGHT = (b) => !WATER(b) ? 0 : b === 5 || b === 39 ? 0.88 : Math.max(0.18, 0.88 - WATER_LEVEL(b) * 0.1);
+const isSolid = (b) => b !== 0 && !WATER(b) && !PLANT(b);
 
 // ---------- Rauschen ----------
 let SEED = 1;
@@ -84,6 +95,10 @@ function getB(x, y, z, missing = 3) {
   const c = chunks.get(ck(x >> 4, z >> 4));
   if (!c) return missing;
   return c.b[idx(x & 15, y, z & 15)];
+}
+function waterContains(x, y, z) {
+  const by = Math.floor(y), id = getB(Math.floor(x), by, Math.floor(z), 0);
+  return WATER(id) && y - by < WATER_HEIGHT(id);
 }
 
 const ctr = (v) => Math.max(0, Math.min(1, (v - 0.5) * 2.6 + 0.5));
@@ -354,10 +369,15 @@ function faceUV(F, v, tile) {
   if (ax === 1) { u = v[0]; w = v[2]; } else { u = ax === 0 ? v[2] : v[0]; w = 1 - v[1]; }
   const inset = 0.5 / TS; return [((tile % 16) + inset + u * (1 - 2 * inset)) / 16, (Math.floor(tile / 16) + inset + w * (1 - 2 * inset)) / 16];
 }
-function faceVisible(b, nb) {
+function faceVisible(b, nb, face) {
+  if (WATER(b)) {
+    if (face === 3) return false;
+    if (nb === 0 || PLANT(nb)) return true;
+    if (WATER(nb)) return face !== 2 && WATER_HEIGHT(b) > WATER_HEIGHT(nb) + 0.001;
+    return false;
+  }
   if (nb === 0 || PLANT(nb)) return true;
-  if (b === 5) return false;
-  if (nb === 5) return true;
+  if (WATER(nb)) return true;
   if (nb === 12) return b !== 12;
   return false;
 }
@@ -373,10 +393,11 @@ function buildMesh(ch) {
   for (let y = 0; y < CH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const id = b[idx(x, y, z)];
     if (id === 0) continue;
-    const out = id === 5 ? wt : op;
+    const isWater = WATER(id), out = isWater ? wt : op;
     const jit = 0.94 + 0.12 * hash3(ox + x, y, oz + z, 3);
     const cave = y < ch.hm[x + z * CS] - 3 ? 0.55 : 1;
-    const bio = ch.bm[x + z * CS], tn = id === 5 ? WTINT[bio] : id === 7 || id === 26 ? GTINT[bio] : null;
+    const bio = ch.bm[x + z * CS], tn = isWater ? WTINT[bio] : id === 7 || id === 26 ? GTINT[bio] : null;
+    const waterH = isWater ? WATER_HEIGHT(id) : 1;
     if (PLANT(id)) {
       const tl = tileFor(id, 2), u0 = ((tl % 16) + 0.001) / 16, u1 = ((tl % 16) + 0.999) / 16, v0 = (Math.floor(tl / 16) + 0.001) / 16, v1 = (Math.floor(tl / 16) + 0.999) / 16, kk = 0.95 * jit * cave, T3 = tn || [1, 1, 1];
       for (const [ax0, az0, ax1, az1] of [[0, 0, 1, 1], [1, 0, 0, 1]]) {
@@ -390,9 +411,9 @@ function buildMesh(ch) {
       let nb;
       if (nx >= 0 && nx < CS && nz >= 0 && nz < CS && ny >= 0 && ny < CH) nb = b[idx(nx, ny, nz)];
       else nb = getB(ox + nx, ny, oz + nz, 0);
-      if (!faceVisible(id, nb)) continue;
+      if (!faceVisible(id, nb, f)) continue;
       const tile = tileFor(id, f), ax = n[0] ? 0 : n[1] ? 1 : 2, ta = (ax + 1) % 3, tb = (ax + 2) % 3;
-      const lower = id === 5 && getB(ox + x, y + 1, oz + z, 0) !== 5;
+      const neighborWater = WATER(nb), sideBase = neighborWater ? WATER_HEIGHT(nb) : 0;
       const vs = F.v, vert = [];
       for (let q = 0; q < 4; q++) {
         const v = vs[q];
@@ -408,7 +429,13 @@ function buildMesh(ch) {
         ao4[q] = ao;
         const k = F.s * jit * cave * AOV[ao], uv = faceUV(F, v, tile);
         const T3 = tn || (id === 1 && f === 2 ? GTINT[bio] : null) || ONE3;
-        vert.push([ox + x + v[0], y + (lower && v[1] ? 0.88 : v[1]), oz + z + v[2], uv[0], uv[1], k * T3[0], k * T3[1], k * T3[2]]);
+        let vertexY = y + v[1], tintG = k * T3[1];
+        if (isWater) {
+          if (f === 2) vertexY = y + waterH;
+          else if (f !== 3) vertexY = y + (v[1] ? waterH : sideBase);
+          if (v[1]) tintG = -tintG; // Oberkante für kleine, animierte Wasserwellen markieren.
+        }
+        vert.push([ox + x + v[0], vertexY, oz + z + v[2], uv[0], uv[1], k * T3[0], tintG, k * T3[2]]);
       }
       const tri = ao4[0] + ao4[2] < ao4[1] + ao4[3] ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3];
       for (const q of tri) { const v = vert[q]; for (let i = 0; i < 8; i++) out.push(v[i]); }
