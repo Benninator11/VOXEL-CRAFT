@@ -831,57 +831,76 @@ function skillUp(k) { if (G.sp < 1) return; G.sp--; G.sk[k]++; renderInv(); }
 // ihrer Quelle wieder entfernt.
 function waterTick() {
   if (window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.role === 'guest') return 0;
-  const cx = Math.floor(P.x), cz = Math.floor(P.z), radius = 8;
-  const maxY = Math.min(CH - 2, SEA + 12), maxChanges = 8;
-  let changes = 0;
+  const cx = Math.floor(P.x), cz = Math.floor(P.z), radius = 8, scanRadius = 15;
+  const minY = Math.max(1, Math.floor(P.y) - 30);
+  const maxY = Math.min(CH - 2, Math.max(SEA + 12, Math.floor(P.y) + 16));
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  for (let y = 1; y <= maxY && changes < maxChanges; y++) {
+  const xMin = cx - scanRadius, xMax = cx + scanRadius;
+  const zMin = cz - scanRadius, zMax = cz + scanRadius;
+  const keyOf = (x, y, z) => x + ',' + y + ',' + z;
+  const desired = new Map(), queue = [];
+
+  // Jeder stehende Wasserblock ist eine Quelle. Von dort wird der kürzeste
+  // Fließweg berechnet; dadurch kann Wasser auch wieder verschwinden, wenn
+  // seine letzte Quelle entfernt wird.
+  const enqueue = (x, y, z, level, falling) => {
+    if (y < minY || y > maxY || x < xMin || x > xMax || z < zMin || z > zMax) return;
+    const id = getB(x, y, z, 0);
+    if (id !== 0 && !PLANT(id) && !WATER(id)) return;
+    if (id === 5 && !falling) return;
+    const key = keyOf(x, y, z), score = level + (falling ? 0 : 0.25);
+    const previous = desired.get(key);
+    if (previous && previous.score <= score) return;
+    const state = { x, y, z, level, falling, score };
+    desired.set(key, state);
+    queue.push(state);
+  };
+
+  // Nur echte Quellen starten die Ausbreitung. Fließende Blöcke sind keine
+  // unendlichen Quellen und werden bei fehlender Verbindung zurückgezogen.
+  for (let y = minY; y <= maxY; y++) {
+    for (let z = zMin; z <= zMax; z++) {
+      for (let x = xMin; x <= xMax; x++) {
+        if (getB(x, y, z, 0) === 5) queue.push({ x, y, z, level: 0, falling: false, source: true });
+      }
+    }
+  }
+
+  for (let head = 0; head < queue.length; head++) {
+    const node = queue[head], { x, y, z, level, falling, source } = node;
+    if (!source && desired.get(keyOf(x, y, z)) !== node) continue;
+
+    // Flüssigkeit nimmt zuerst den Weg nach unten. Erst am Boden bzw. vor
+    // einem Hindernis verteilt sie sich seitlich.
+    const by = y - 1, below = by >= minY ? getB(x, by, z, 0) : 3;
+    if (by >= minY && (below === 0 || PLANT(below) || (WATER(below) && below !== 5))) {
+      enqueue(x, by, z, 0, true);
+      continue;
+    }
+
+    const nextLevel = source || falling ? 1 : level + 1;
+    if (nextLevel > 7) continue;
+    for (const [dx, dz] of dirs) {
+      enqueue(x + dx, y, z + dz, nextLevel, false);
+    }
+  }
+
+  // Die Simulation berechnet einen stabilen Zustand und wendet pro Tick nur
+  // eine begrenzte Anzahl Änderungen an, damit die Framerate stabil bleibt.
+  let changes = 0;
+  const maxChanges = 128;
+  for (let y = minY; y <= maxY && changes < maxChanges; y++) {
     for (let z = cz - radius; z <= cz + radius && changes < maxChanges; z++) {
       for (let x = cx - radius; x <= cx + radius && changes < maxChanges; x++) {
-        let id = getB(x, y, z, 0);
-        if (!WATER(id)) continue;
-        const above = getB(x, y + 1, z, 0);
-        const below = getB(x, y - 1, z, 0);
-        const falling = id === 39;
-        if (id >= 32 && id <= 38) {
-          let best = 99;
-          for (const [dx, dz] of dirs) {
-            const side = getB(x + dx, y, z + dz, 0);
-            if (WATER(side)) {
-              const level = side === 39 ? 0 : WATER_LEVEL(side);
-              if (level < WATER_LEVEL(id)) best = Math.min(best, level + 1);
-            }
-          }
-          if (WATER(above)) best = Math.min(best, 1);
-          if (best === 99 || best > 7) {
-            setBlock(x, y, z, 0); changes++; continue;
-          }
-          if (WATER(above)) {
-            setBlock(x, y, z, 39); id = 39; changes++;
-          } else if (best < WATER_LEVEL(id)) {
-            setBlock(x, y, z, 31 + best); id = 31 + best; changes++;
-          }
-        } else if (falling && !WATER(above)) {
-          let fed = false;
-          for (const [dx, dz] of dirs) if (WATER(getB(x + dx, y, z + dz, 0))) { fed = true; break; }
-          if (!fed) { setBlock(x, y, z, 0); changes++; continue; }
-        }
-        // Fließendes Wasser fällt zuerst nach unten, bevor es sich seitlich verteilt.
-        if (below === 0 || PLANT(below)) {
-          if (!WATER(below)) { setBlock(x, y - 1, z, 39); changes++; }
-          continue;
-        }
-        const level = id === 5 || id === 39 ? 0 : WATER_LEVEL(id);
-        const nextLevel = level + 1;
-        if (nextLevel > 7) continue;
-        for (const [dx, dz] of dirs) {
-          if (changes >= maxChanges) break;
-          const nx = x + dx, nz = z + dz, side = getB(nx, y, nz, 0);
-          if (side === 0 || PLANT(side)) {
-            setBlock(nx, y, nz, 31 + nextLevel); changes++;
-          } else if (WATER(side) && side !== 5 && side !== 39 && WATER_LEVEL(side) > nextLevel) {
-            setBlock(nx, y, nz, 31 + nextLevel); changes++;
-          }
+        const id = getB(x, y, z, 0);
+        if (id === 5) continue;
+        const target = desired.get(keyOf(x, y, z));
+        if (WATER(id)) {
+          const wanted = target ? (target.falling ? 39 : 31 + target.level) : 0;
+          if (id !== wanted) { setBlock(x, y, z, wanted); changes++; }
+        } else if (target && (id === 0 || PLANT(id))) {
+          setBlock(x, y, z, target.falling ? 39 : 31 + target.level);
+          changes++;
         }
       }
     }
