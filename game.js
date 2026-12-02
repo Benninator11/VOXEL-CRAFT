@@ -104,6 +104,12 @@ let mobs = [], ents = [], parts = [], fuses = [], brk = null, craftBusy = false,
 const chestData = new Map(), craftGrid = new Array(9).fill(null);
 let activeChestKey = null;
 const keys = {};
+const KEY_ACTIONS = { forward:'KeyW', left:'KeyA', back:'KeyS', right:'KeyD', jump:'Space', sneak:'ShiftLeft', sprint:'ControlLeft', inventory:'KeyE', map:'KeyM', interact:'KeyF' };
+const keybinds = Object.assign({}, KEY_ACTIONS);
+try { Object.assign(keybinds, JSON.parse(localStorage.getItem('vs_keybinds') || '{}')); } catch (e) { /* ignore */ }
+let rebinding = null;
+function renderKeybinds() { document.querySelectorAll('[data-bind]').forEach((el) => { const code = keybinds[el.dataset.bind] || KEY_ACTIONS[el.dataset.bind]; el.textContent = code.replace(/^Key/,'').replace(/^Digit/,'').replace('Space','Leertaste').replace('ShiftLeft','Shift').replace('ControlLeft','Strg'); }); }
+function setKeybind(action, code) { keybinds[action] = code; try { localStorage.setItem('vs_keybinds', JSON.stringify(keybinds)); } catch (e) {} renderKeybinds(); }
 let touchAxisX = 0, touchAxisY = 0;
 let mouseL = false, mouseR = false;
 
@@ -694,13 +700,13 @@ function placeBlock() {
   if (y < 0 || y >= CH) return false;
   const cur = getB(x, y, z, 3); if (cur !== 0 && !WATER(cur) && !PLANT(cur)) return false;
   if (isSolid(s.id) && x + 1 > P.x - 0.3 && x < P.x + 0.3 && y + 1 > P.y && y < P.y + 1.8 && z + 1 > P.z - 0.3 && z < P.z + 0.3) return false;
-  setBlock(x, y, z, s.id); s.n--; if (!s.n) inv[hot] = null; uiDirty = true; sfx('place'); return true;
+  setBlock(x, y, z, s.id); s.n--; if (!s.n) inv[hot] = null; uiDirty = true; burst(x + 0.5, y + 0.5, z + 0.5, blockTint(s.id), 7); P.placeFx = 0.22; sfx('place'); return true;
 }
 function eat() {
   const s = held(), it = s && ITEMS[s.id];
-  if (it && it.drink) { if (P.thirst >= 20) return false; P.thirst = Math.min(20, P.thirst + it.drink); s.n--; if (!s.n) inv[hot] = null; addItem(129, 1); uiDirty = true; sfx('drink'); note('Wasserflasche getrunken'); return true; }
+  if (it && it.drink) { if (P.thirst >= 20) return false; P.thirst = Math.min(20, P.thirst + it.drink); P.eatFx = 0.3; s.n--; if (!s.n) inv[hot] = null; addItem(129, 1); uiDirty = true; sfx('drink'); note('Wasserflasche getrunken'); return true; }
   if (!it || !it.food || P.hunger >= 20) return false;
-  P.hunger = Math.min(20, P.hunger + it.food); if ((s.id === 101 || s.id === 111) && rnd() < 0.3) damagePlayer(2, 'Rohes Fleisch', true);
+  P.hunger = Math.min(20, P.hunger + it.food); P.eatFx = 0.35; burst(P.x, P.y + 1.35, P.z, [0.95, 0.72, 0.28], 5); if ((s.id === 101 || s.id === 111) && rnd() < 0.3) damagePlayer(2, 'Rohes Fleisch', true);
   s.n--; if (!s.n) inv[hot] = null; uiDirty = true; sfx('eat'); return true;
 }
 function lookingAtWater() {
@@ -725,6 +731,9 @@ function interact() {
 function attack() {
   if (P.atk > 0) return false;
   P.atk = 0.45; P.swing = 1;
+  const critical = !P.og && !P.inWater && P.vy < -1.5;
+  const critScale = critical ? 1.5 : 1;
+  if (critical) { P.critFx = 0.35; note('Kritischer Treffer!', 900); }
   const d = dirVec(), ex = P.x, ey = P.y + 1.62, ez = P.z, hit = raycast(ex, ey, ez, d[0], d[1], d[2], 4, true), maxT = hit ? Math.min(hit.t, 4) : 4;
   for (let t = 0.2; t < maxT; t += 0.1) {
     const x = ex + d[0] * t, y = ey + d[1] * t, z = ez + d[2] * t;
@@ -740,7 +749,8 @@ function attack() {
       if (m.remotePeer) continue;
       const def = MOBS[m.type], hw = def.w / 2 + 0.1; if (Math.abs(x - m.x) < hw && Math.abs(z - m.z) < hw && y > m.y - 0.1 && y < m.y + def.h + 0.1) {
       const sw = heldTool('sword') || heldTool('axe'), base = sw ? ITEMS[sw.id].pow : heldTool('pick') ? 2 : 1;
-      hitMob(m, base * (1 + 0.1 * G.sk.dmg) * (sw && sw.e ? 1.3 : 1), P.x, P.z);
+      hitMob(m, base * (1 + 0.1 * G.sk.dmg) * (sw && sw.e ? 1.3 : 1) * critScale, P.x, P.z);
+      if (critical) burst(m.x, m.y + MOBS[m.type].h * 0.65, m.z, [1, 0.82, 0.25], 14);
       if (sw) useTool(ITEMS[sw.id].tool); sfx('hit'); return true;
     } }
   }
@@ -923,14 +933,14 @@ function step(dt) {
   updateWater(dt);
   if (!window.VoxelCraftMultiplayer || window.VoxelCraftMultiplayer.role !== 'guest') G.t = (G.t + dt / 600) % 1;
   P.px = P.x; P.py = P.y; P.pz = P.z;
-  P.atk -= dt; P.inv -= dt; P.swing = Math.max(0, P.swing - dt * 4);
+  P.atk -= dt; P.inv -= dt; P.swing = Math.max(0, P.swing - dt * 4); P.critFx = Math.max(0, (P.critFx || 0) - dt); P.placeFx = Math.max(0, (P.placeFx || 0) - dt); P.eatFx = Math.max(0, (P.eatFx || 0) - dt);
   const f = [-Math.sin(P.yaw), -Math.cos(P.yaw)], r = [Math.cos(P.yaw), -Math.sin(P.yaw)];
-  const ix = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touchAxisX, -1, 1), iz = clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touchAxisY, -1, 1);
+  const ix = clamp((keys.right ? 1 : 0) - (keys.left ? 1 : 0) + touchAxisX, -1, 1), iz = clamp((keys.forward ? 1 : 0) - (keys.back ? 1 : 0) + touchAxisY, -1, 1);
   let wx = f[0] * iz + r[0] * ix, wz = f[1] * iz + r[1] * ix; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
-  const sneak = keys.ShiftLeft || keys.ShiftRight, moving = l > 0;
+  const sneak = !!keys.sneak, moving = l > 0;
   const staminaBefore = P.stam;
   P.stamCd = 0; // Sprint wird ab 20 Ausdauerpunkten wieder freigegeben.
-  P.sprint = !sneak && iz > 0 && P.stam >= 20 && (P.sprintKey || keys.ControlLeft);
+  P.sprint = !sneak && iz > 0 && P.stam >= 20 && (P.sprintKey || keys.sprint);
   if (!moving || P.stam <= 0) P.sprint = false;
   let spd = sneak ? 1.8 : P.sprint ? 6.6 : 4.3;
   const wasInWater = !!P.inWater;
@@ -946,12 +956,12 @@ function step(dt) {
     // Minecraft-artiges Schwimmen: Space zieht nach oben, Shift nach unten,
     // ohne Eingabe sinkt man langsam; der Wasserwiderstand bremst die Bewegung.
     if (sneak) P.vy += (-3.0 - P.vy) * Math.min(1, dt * 7);
-    else if (keys.Space) P.vy += (4.2 - P.vy) * Math.min(1, dt * 7);
+    else if (keys.jump) P.vy += (4.2 - P.vy) * Math.min(1, dt * 7);
     else P.vy += (-0.55 - P.vy) * Math.min(1, dt * 2.4);
   }
   const k = Math.min(1, dt * (P.og ? 12 : P.inWater ? 3.2 : 3));
   P.vx += (wx * spd - P.vx) * k; P.vz += (wz * spd - P.vz) * k;
-  if (keys.Space && !P.inWater && P.og) P.vy = 8.6;
+  if (keys.jump && !P.inWater && P.og) P.vy = 8.6;
   if (!P.inWater) P.vy -= 28 * dt;
   if (P.inWater) P.vy = clamp(P.vy, -3.4, 4.2);
   if (P.vy < -45) P.vy = -45;
@@ -1526,6 +1536,7 @@ addEventListener('blur', () => { if (state === 'play' && !TEST) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); } });
 addEventListener('beforeunload', () => { saveGame(); });
 addEventListener('keydown', (e) => {
+  if (rebinding) { e.preventDefault(); e.stopPropagation(); if (e.code !== 'Escape') setKeybind(rebinding, e.code); rebinding = null; document.querySelectorAll('[data-bind-action]').forEach((b) => b.classList.remove('waiting')); renderKeybinds(); return; }
   if (['INPUT'].includes(e.target.tagName) && e.target.type === 'text') return;
   if (e.code === 'F3') { e.preventDefault(); $('dbg').classList.toggle('hidden'); return; }
   if (state === 'inv' && (e.code === 'KeyE' || e.code === 'Escape')) { state = 'play'; hideAll(); lock(); saveGame(); return; }
@@ -1533,13 +1544,13 @@ addEventListener('keydown', (e) => {
   if (state === 'map' && (e.code === 'KeyM' || e.code === 'Escape')) { state = 'play'; hideAll(); lock(); return; }
   if (state !== 'play') { if (state === 'paused' && e.code === 'Escape') resume(); return; }
   if (e.code === 'Escape' && TEST) pause();
-  if (e.code === 'KeyW' && !e.repeat) { const n = performance.now(); if (n - (P.lastW || 0) < 300) P.sprintKey = true; P.lastW = n; }
-  keys[e.code] = true;
-  if (e.code === 'KeyE') openInv(); else if (e.code === 'KeyM') openMap(); else if (e.code === 'KeyF' && !e.repeat) interact();
+  if (e.code === keybinds.forward && !e.repeat) { const n = performance.now(); if (n - (P.lastW || 0) < 300) P.sprintKey = true; P.lastW = n; }
+  for (const action of Object.keys(keybinds)) if (keybinds[action] === e.code) keys[action] = true;
+  if (e.code === keybinds.inventory) openInv(); else if (e.code === keybinds.map) openMap(); else if (e.code === keybinds.interact && !e.repeat) interact();
   else if (/^Digit[1-9]$/.test(e.code)) { hot = +e.code.slice(5) - 1; uiDirty = true; heldLabel(); }
-  if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+  if (e.code === keybinds.jump || e.code === 'Tab') e.preventDefault();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyW') P.sprintKey = false; });
+addEventListener('keyup', (e) => { for (const action of Object.keys(keybinds)) if (keybinds[action] === e.code) keys[action] = false; if (e.code === keybinds.forward) P.sprintKey = false; });
 addEventListener('mousemove', (e) => { if (state !== 'play' || (!TEST && document.pointerLockElement !== canvas)) return; P.yaw -= e.movementX * 0.0022 * settings.sens; P.pitch = clamp(P.pitch - e.movementY * 0.0022 * settings.sens, -1.55, 1.55); });
 addEventListener('mousedown', (e) => { if (state !== 'play') return; ac() && AC.resume(); if (e.button === 0) { mouseL = true; } if (e.button === 2) mouseR = true; });
 addEventListener('mouseup', (e) => { if (e.button === 0) mouseL = false; if (e.button === 2) mouseR = false; });
@@ -1622,6 +1633,8 @@ $('bFull').onclick = async () => { try { if (document.fullscreenElement) await d
 const bind = (id, k, num) => { $(id).oninput = (e) => { settings[k] = num ? +e.target.value : e.target.checked; saveSettings(); document.body.classList.toggle('cb', settings.cb); }; };
 bind('sRd', 'rd', 1); bind('sFog', 'fog', 1); bind('sFov', 'fov', 1); bind('sSens', 'sens', 1); bind('sVol', 'vol', 1); bind('sCb', 'cb'); bind('sRm', 'rm'); bind('sCap', 'cap');
 document.body.classList.toggle('cb', settings.cb);
+document.querySelectorAll('[data-bind-action]').forEach((b) => b.addEventListener('click', () => { rebinding = b.dataset.bindAction; b.classList.add('waiting'); b.textContent = 'Taste drücken…'; }));
+renderKeybinds();
 $('bResp').onclick = () => respawn(false); $('bTp').onclick = () => respawn(true);
 async function refreshMenu() { let has = false; try { has = !!(await DB.get('meta')); } catch (e) { has = false; } $('bCont').disabled = !has; }
 function resetState() {
