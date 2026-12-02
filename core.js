@@ -125,7 +125,10 @@ function genChunk(cx, cz) {
       const plainRoll = (hills - 0.5) * (3.5 + rough * 11);
       const mountainRidge = Math.pow(ridge, 1.45) * mt * 9;
       const foothills = (fbm(tx * 0.022, tz * 0.022, 3, 117) - 0.5) * (2 + mt * 5);
-      h = SEA - 1 + inl * 3 + (c - 0.4) * 22 + plainRoll * inl + mt * 39 * inl + mountainRidge * inl + foothills * inl;
+      const valley = (fbm(tx * 0.014 + 420, tz * 0.014 - 420, 4, 151) - 0.5) * (4 + 8 * mt);
+      const microRelief = (fbm(tx * 0.055, tz * 0.055, 3, 157) - 0.5) * (2.5 + 2 * mt);
+      const sharpRidges = Math.pow(Math.max(0, 1 - Math.abs(noise2(tx * 0.018, tz * 0.018, 163) - 0.5) * 2), 2) * mt * 7;
+      h = SEA - 1 + inl * 3 + (c - 0.4) * 22 + plainRoll * inl + mt * 39 * inl + mountainRidge * inl + (foothills + valley + microRelief + sharpRidges) * inl;
       h += (fbm(tx * 0.035, tz * 0.035, 3, 87) - 0.5) * (1.5 + 2.5 * mt) * inl;
       mt *= inl;
     }
@@ -390,6 +393,8 @@ function faceVisible(b, nb, face) {
     return false;
   }
   if (nb === 0 || PLANT(nb)) return true;
+  // Blätter nicht als vollständig opake Nachbarfläche wegcullen.
+  if (b === 7 || nb === 7) return b !== 7 || nb !== 7;
   if (WATER(nb)) return true;
   if (nb === 12) return b !== 12;
   return false;
