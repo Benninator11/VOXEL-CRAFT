@@ -1618,8 +1618,8 @@ if (TOUCH_DEVICE) {
   const cycleHot=delta=>{hot=(hot+delta+9)%9;uiDirty=true;heldLabel();};
   $('touchHotPrev').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cycleHot(-1);});
   $('touchHotNext').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cycleHot(1);});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){resetMove();keys.Space=false;mouseL=mouseR=false;keys.sprint=false;sprintToggle=false;}});
-  window.addEventListener('blur',()=>{resetMove();keys.Space=false;mouseL=mouseR=false;keys.sprint=false;sprintToggle=false;});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){resetMove();keys.jump=false;mouseL=mouseR=false;keys.sprint=false;sprintToggle=false;}});
+  window.addEventListener('blur',()=>{resetMove();keys.jump=false;mouseL=mouseR=false;keys.sprint=false;sprintToggle=false;});
 }
 
 canvas.addEventListener('click', () => { if (state === 'play' && !TEST && !TOUCH_DEVICE && document.pointerLockElement !== canvas) lock(); });
