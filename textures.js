@@ -297,6 +297,7 @@ const TILEMAP = {
   17: { t: T.enchTop, s: T.enchSide, b: T.enchSide }, 31: { t: 27, s: 28, b: 27 },
   18: 60, 19: 61, 20: 62, 21: 63, 22: 64, 23: { t: 66, s: 65, b: 66 }, 24: 67, 25: { t: 69, s: 68, b: 69 },
   26: 70, 27: 71, 28: 72, 29: 73, 30: { t: 74, s: 75, b: 3 },
+  32: T.water, 33: T.water, 34: T.water, 35: T.water, 36: T.water, 37: T.water, 38: T.water, 39: T.water,
 };
 function tileFor(id, face) {
   const m = TILEMAP[id]; if (typeof m === 'number') return m;
