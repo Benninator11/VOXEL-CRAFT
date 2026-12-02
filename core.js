@@ -1,7 +1,7 @@
 'use strict';
 // ===== Voxel Survival: Welt, Meshing, Rendering (keine Abhängigkeiten) =====
 const CS = 16, CH = 96, SEA = 28, VOL = CS * CS * CH;
-const BIOMES = ['Ebene', 'Wald', 'Wüste', 'Gebirge', 'Tundra', 'Taiga', 'Dschungel', 'Savanne', 'Mesa', 'Sumpf', 'Ozean', 'Strand', 'Fluss'];
+const BIOMES = ['Ebene', 'Wald', 'Wüste', 'Gebirge', 'Tundra', 'Taiga', 'Dschungel', 'Savanne', 'Mesa', 'Sumpf', 'Ozean', 'Strand', 'Fluss', 'Kristallwald', 'Vulkanland', 'Pilzsumpf'];
 // id: [name, farbe, härte]
 const BLOCKS = [
   null,
@@ -114,6 +114,7 @@ function genChunk(cx, cz) {
     const c = fbm(tx * 0.0022, tz * 0.0022, 4, 7);
     const t2 = ctr(fbm(tx * 0.0035 + 300, tz * 0.0035, 3, 11)), m2 = ctr(fbm(tx * 0.0045, tz * 0.0045 + 300, 3, 13));
     const rough = fbm(tx * 0.008, tz * 0.008, 3, 17), hills = fbm(tx * 0.009, tz * 0.009, 4, 5), mval = fbm(tx * 0.0045, tz * 0.0045, 4, 23);
+    const rareBiome = fbm(tx * 0.0065 + 1700, tz * 0.0065 - 1700, 3, 131);
     const ridgeNoise = fbm(tx * 0.010, tz * 0.010, 4, 83), ridge = Math.pow(1 - Math.abs(ridgeNoise * 2 - 1), 1.25);
     const mountainMask = sm(unit((mval - 0.49) / 0.20));
     let mt = mountainMask * (0.18 + ridge * 1.05), h, biome, waterLevel = SEA;
@@ -133,10 +134,19 @@ function genChunk(cx, cz) {
     else if (t2 < 0.3) biome = m2 > 0.5 ? 5 : 4;
     else if (t2 > 0.7) biome = m2 < 0.22 ? 8 : m2 < 0.4 ? 2 : m2 < 0.62 ? 7 : 6;
     else biome = m2 > 0.7 ? 9 : m2 > 0.52 ? 1 : 0;
+    // Drei seltene, großflächige Sonderbiome – über ein eigenes Seed-Rauschen verteilt.
+    if (!ocean && mt < 0.3 && rareBiome > 0.76) {
+      if (rareBiome > 0.91 && t2 > 0.38 && t2 < 0.72) biome = 13;
+      else if (rareBiome > 0.84 && t2 > 0.58) biome = 14;
+      else if (rareBiome > 0.79 && t2 < 0.58) biome = 15;
+    }
     if (biome === 2) h += (fbm(tx * 0.03, tz * 0.015, 2, 3) - 0.5) * 9;
     else if (biome === 8) h = Math.floor((h - SEA) / 4) * 4 + SEA + 3;
     else if (biome === 9) h += (fbm(tx * 0.035, tz * 0.035, 2, 29) - 0.5) * 4;
     else if (biome === 4) h = SEA + (h - SEA) * 0.6;
+    else if (biome === 13) h += (fbm(tx * 0.026, tz * 0.026, 3, 137) - 0.5) * 10;
+    else if (biome === 14) h += Math.abs(fbm(tx * 0.018, tz * 0.018, 3, 139) - 0.5) * 24;
+    else if (biome === 15) h += (fbm(tx * 0.03, tz * 0.03, 3, 141) - 0.5) * 5;
     let river = false, lake = false;
     if (!ocean && biome !== 3) {
       const lakeNoise = fbm(tx * 0.0045 + 900, tz * 0.0045 - 900, 2, 97);
@@ -175,6 +185,9 @@ function genChunk(cx, cz) {
       case 10: top = h > SEA - 5 ? 4 : hh < 0.4 ? 22 : 2; sub = top === 22 ? 22 : 2; break;
       case 11: top = 4; sub = 4; break;
       case 12: top = hh < 0.3 ? 22 : 4; sub = top; break;
+      case 13: top = 29; sub = 3; sd = 4; break;
+      case 14: top = 20; sub = 3; sd = 5; break;
+      case 15: top = 1; sub = 21; sd = 3; break;
     }
     for (let y = 0; y <= h; y++) {
       let id = 3; const depth = h - y;
@@ -196,7 +209,7 @@ function genChunk(cx, cz) {
     if (h <= SEA || h + 14 >= CH) continue;
     const r = hash3(wx, 0, wz, 901), r2 = hash3(wx, 1, wz, 902), grassy = g === 1 || g === 30 || g === 18;
     let tree = '';
-    if (grassy) tree = biome === 1 ? (r < 0.014 ? 'oak' : '') : biome === 0 ? (r < 0.002 ? 'oak' : '') : biome === 9 ? (r < 0.009 ? 'oak' : '') : biome === 7 ? (r < 0.003 ? 'acacia' : '') : biome === 5 ? (r < 0.016 ? 'spruce' : '') : biome === 4 ? (r < 0.0012 ? 'spruce' : '') : biome === 6 ? (r < 0.024 ? 'jungle' : '') : biome === 3 && h < 42 ? (r < 0.003 ? 'spruce' : '') : '';
+    if (grassy) tree = biome === 13 ? (r < 0.022 ? 'spruce' : '') : biome === 14 ? '' : biome === 15 ? (r < 0.014 ? 'oak' : '') : biome === 1 ? (r < 0.014 ? 'oak' : '') : biome === 0 ? (r < 0.002 ? 'oak' : '') : biome === 9 ? (r < 0.009 ? 'oak' : '') : biome === 7 ? (r < 0.003 ? 'acacia' : '') : biome === 5 ? (r < 0.016 ? 'spruce' : '') : biome === 4 ? (r < 0.0012 ? 'spruce' : '') : biome === 6 ? (r < 0.024 ? 'jungle' : '') : biome === 3 && h < 42 ? (r < 0.003 ? 'spruce' : '') : '';
     if (g === 4 && (biome === 2 || biome === 8) && r < (biome === 2 ? 0.005 : 0.0025)) tree = 'cactus';
     if (!tree && (biome === 4 || biome === 5 || biome === 3) && r > 0.9984) tree = 'rock';
     const base = h + 1;
@@ -360,8 +373,8 @@ const FACES = [
 ];
 const AOV = [0.46, 0.66, 0.84, 1], ONE3 = [1, 1, 1];
 //            Ebene Wald Wüste Gebirge Tundra Taiga Dschungel Savanne Mesa Sumpf Ozean Strand Fluss
-const GTINT = [[1, 1, 1], [0.82, 0.98, 0.78], [1, 1, 1], [0.86, 1, 0.9], [0.8, 0.95, 0.95], [0.66, 0.9, 0.86], [0.62, 1.05, 0.5], [1.05, 1, 0.8], [1, 1, 0.8], [0.58, 0.72, 0.42], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
-const WTINT = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [0.9, 1, 1], [0.75, 0.88, 1], [0.8, 0.95, 1], [0.7, 1, 0.9], [1, 1, 1], [1, 1, 0.9], [0.55, 0.78, 0.6], [0.9, 1, 1.1], [1, 1, 1], [0.9, 1, 1.1]];
+const GTINT = [[1, 1, 1], [0.82, 0.98, 0.78], [1, 1, 1], [0.86, 1, 0.9], [0.8, 0.95, 0.95], [0.66, 0.9, 0.86], [0.62, 1.05, 0.5], [1.05, 1, 0.8], [1, 1, 0.8], [0.58, 0.72, 0.42], [1, 1, 1], [1, 1, 1], [1, 1, 1], [0.72, 0.9, 1.2], [1.18, 0.58, 0.34], [0.68, 1.12, 0.78]];
+const WTINT = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [0.9, 1, 1], [0.75, 0.88, 1], [0.8, 0.95, 1], [0.7, 1, 0.9], [1, 1, 1], [1, 1, 0.9], [0.55, 0.78, 0.6], [0.9, 1, 1.1], [1, 1, 1], [0.9, 1, 1.1], [0.78, 0.9, 1.12], [1.05, 0.72, 0.56], [0.72, 1.08, 0.82]];
 const WUV = [0.5 / 16, 0.5 / 16];
 function faceUV(F, v, tile) {
   const ax = F.d[0] ? 0 : F.d[1] ? 1 : 2;
