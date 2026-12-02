@@ -207,7 +207,7 @@ function genChunk(cx, cz) {
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const ci = x + z * CS, h = hm[ci], biome = bm[ci], g = b[idx(x, h, z)], wx = cx * CS + x, wz = cz * CS + z;
     if (h <= SEA || h + 14 >= CH) continue;
-    const r = hash3(wx, 0, wz, 901), r2 = hash3(wx, 1, wz, 902), grassy = g === 1 || g === 30 || g === 18;
+    const r = hash3(wx, 0, wz, 901), r2 = hash3(wx, 1, wz, 902), grassy = g === 1 || g === 30 || g === 18 || (biome === 13 && g === 29);
     let tree = '';
     if (grassy) tree = biome === 13 ? (r < 0.022 ? 'spruce' : '') : biome === 14 ? '' : biome === 15 ? (r < 0.014 ? 'oak' : '') : biome === 1 ? (r < 0.014 ? 'oak' : '') : biome === 0 ? (r < 0.002 ? 'oak' : '') : biome === 9 ? (r < 0.009 ? 'oak' : '') : biome === 7 ? (r < 0.003 ? 'acacia' : '') : biome === 5 ? (r < 0.016 ? 'spruce' : '') : biome === 4 ? (r < 0.0012 ? 'spruce' : '') : biome === 6 ? (r < 0.024 ? 'jungle' : '') : biome === 3 && h < 42 ? (r < 0.003 ? 'spruce' : '') : '';
     if (g === 4 && (biome === 2 || biome === 8) && r < (biome === 2 ? 0.005 : 0.0025)) tree = 'cactus';
