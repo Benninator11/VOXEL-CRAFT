@@ -449,7 +449,7 @@ const canvas = document.getElementById('gl');
 const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, `precision mediump float;attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;uniform float time;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, `precision mediump float;attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;uniform float time;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;varying float vWaterTop;
 float windHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 void main(){
  vec3 wp=p;
@@ -465,9 +465,15 @@ void main(){
    wp.x+=bend;
    wp.z+=(cos(time*0.51+phase*1.3)*0.045*strength+flutter*0.018)*height;
  }
- gl_Position=m*vec4(wp,1.);vc=vec3(abs(c.r),c.g,c.b);vt=t;vd=length(wp-cam);vpos=mod(wp,64.0);
+ float isWaterTop=step(c.g,-0.00001);
+ if(isWaterTop>0.5){
+   float wave1=sin(wp.x*1.37+wp.z*0.83+time*0.82);
+   float wave2=cos(wp.z*1.61-wp.x*0.51-time*0.66);
+   wp.y+=(wave1+wave2)*0.012;
+ }
+ gl_Position=m*vec4(wp,1.);vc=vec3(abs(c.r),abs(c.g),c.b);vt=t;vd=length(wp-cam);vpos=mod(wp,64.0);vWaterTop=isWaterTop;
 }`));
-gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;uniform sampler2D tex;uniform vec3 fog;uniform float fn,ff,light,alpha,waterPass,time;
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;varying float vWaterTop;uniform sampler2D tex;uniform vec3 fog;uniform float fn,ff,light,alpha,waterPass,time;
 float hash31(vec3 p){vec3 q=fract(p*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float filmic(float x){return (x*(2.15*x+0.035))/(x*(2.05*x+0.58)+0.16);}
 void main(){
@@ -487,11 +493,16 @@ void main(){
  float shadowLift=0.025*(1.0-day);
  col+=vec3(shadowLift*0.58,shadowLift*0.72,shadowLift);
  if(waterPass>0.5){
-   float crest=pow(max(0.0,0.5+0.5*sin(vpos.x*2.5+vpos.z*1.9+time*1.25+waveA*0.6)),7.0);
+   float crest=pow(max(0.0,0.5+0.5*sin(vpos.x*2.5+vpos.z*1.9+time*1.25+waveA*0.6)),8.0);
    float shimmer=0.5+0.5*sin(vpos.x*0.72-vpos.z*1.12+time*0.48);
-   vec3 reflection=mix(vec3(0.30,0.49,0.66),vec3(0.70,0.84,0.95),day);
-   col=mix(col,reflection,0.18+shimmer*0.12);
-   col+=vec3(0.42,0.55,0.66)*crest*(0.10+0.15*day);
+   float crossWave=sin(vpos.x*0.64+vpos.z*0.91+time*0.34)*cos(vpos.z*0.58-vpos.x*0.77-time*0.27);
+   float topMask=smoothstep(0.15,0.9,vWaterTop);
+   float sparkle=pow(max(0.0,0.5+0.5*sin(vpos.x*3.1-vpos.z*2.4+time*0.9)),12.0)*topMask;
+   vec3 reflection=mix(vec3(0.22,0.43,0.60),vec3(0.70,0.86,0.96),day);
+   col=mix(col,reflection,0.24+shimmer*0.16);
+   col+=vec3(0.20,0.37,0.50)*crest*(0.12+0.17*day)*topMask;
+   col+=vec3(0.24,0.43,0.56)*max(0.0,crossWave)*0.06*topMask;
+   col+=vec3(0.52,0.70,0.82)*sparkle*0.13;
  }
  col=pow(max(col,vec3(0.0)),vec3(0.97));
  float lum=dot(col,vec3(0.299,0.587,0.114));
