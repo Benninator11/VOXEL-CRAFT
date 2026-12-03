@@ -181,12 +181,12 @@
       let checks=80;const waitForLoadedWorld=()=>{if(d.state==='play'){restoreOverworld();return;}if(checks-->0)setTimeout(waitForLoadedWorld,50);};setTimeout(waitForLoadedWorld,50);
     });
     // Reloads and death/respawn always return the player to the Overworld spawn.
-    const restoreOverworld = () => {
+    const restoreOverworld = (useSpawn=false) => {
       if(!inAether && !d.P.isAether && Math.hypot(d.P.x-aetherSpawn.x,d.P.z-aetherSpawn.z)>64)return;
       let saved=null;try{saved=JSON.parse(localStorage.getItem(returnStorageKey())||'null');}catch(_){}
       const spawn=saved||returnPoint;
       const fallback=d.P.spawn&&Math.hypot(d.P.spawn.x-aetherSpawn.x,d.P.spawn.z-aetherSpawn.z)>64?d.P.spawn:(d.G.worldSpawn||{x:0.5,z:0.5});
-      const p=spawn||{x:fallback.x,y:d.surfaceY(fallback.x,fallback.z)+0.05,z:fallback.z,spawn:fallback};
+      const p=useSpawn?{x:fallback.x,y:d.surfaceY(fallback.x,fallback.z)+0.05,z:fallback.z,spawn:fallback}:(spawn||{x:fallback.x,y:d.surfaceY(fallback.x,fallback.z)+0.05,z:fallback.z,spawn:fallback});
       inAether=false;returnPoint=null;d.P.isAether=false;d.P.spawn=p.spawn||fallback;
       d.P.x=p.x;d.P.z=p.z;d.P.y=p.y||d.surfaceY(p.x,p.z)+0.05;
       d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;
@@ -197,7 +197,7 @@
     document.addEventListener('click',ev=>{
       if(ev.target&&(['bResp','bTp'].includes(ev.target.id))&&inAether){
         if(ev.target.id==='bTp')d.P.deathPos=null;
-        setTimeout(restoreOverworld,0);
+        setTimeout(()=>restoreOverworld(true),0);
       }
     },true);
     try{
