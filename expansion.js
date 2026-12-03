@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const aetherSpawn = { x: 2048.5, y: 73.05, z: 2048.5 };
   const returnStorageKey = () => 'voxel-overworld-return:' + String(d.G.seedStr || d.G.seed || 'default');
-  let returnPoint = null, inAether = false, cheat = false, cheatPanelOpen = false, logoClicks = [], spawnClock = 0, aetherBuiltSeed = null, overworldScheduledSeed = null;
+  let returnPoint = null, inAether = false, cheat = false, cheatPanelOpen = false, logoClicks = [], spawnClock = 0, aetherBuiltSeed = null;
   const addItemDef = (id, n, c, extra={}) => { d.ITEMS[id] = { n, c, ...extra }; };
   const overworldItems = [
     ['Kupfererz', [0.78,0.42,0.22]], ['Kupferbarren',[0.88,0.52,0.28]], ['Bernstein',[0.95,0.58,0.12]],
@@ -57,15 +57,8 @@
     else if(kind===8){floor(3,stone);for(let y=1;y<=5;y++){put(-3,y,0,wood);put(3,y,0,wood);put(0,y,-3,wood);put(0,y,3,wood);}put(0,6,0,31);put(0,7,0,leaf);}
     else {floor(4,stone);for(let i=0;i<8;i++){const a=i*Math.PI/4;put(Math.round(Math.cos(a)*3),1,Math.round(Math.sin(a)*3),wood);}for(let y=1;y<=7;y++)put(0,y,0,wood);put(0,8,0,17);}
   }
-  function ensureOverworldStructures() {
-    if(window.VoxelCraftMultiplayer&&window.VoxelCraftMultiplayer.role==='guest')return;
-    const baseX=Math.floor(d.P.x),baseZ=Math.floor(d.P.z);
-    for(let i=0;i<7;i++){
-      const ang=i*Math.PI*2/7, x=baseX+Math.round(Math.cos(ang)*22),z=baseZ+Math.round(Math.sin(ang)*22);
-      const ccx=Math.floor(x/16),ccz=Math.floor(z/16);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)d.genChunk(ccx+dx,ccz+dz);const y=d.surfaceY(x,z);
-      if(y>4&&y<84&&d.getB(x,y-1,z,0)!==0)buildStructure(x,z,y-1,i);
-    }
-  }
+  // Avoid generating dozens of extra chunks synchronously during world startup.
+  // core.js already places cabins and POIs as part of normal chunk streaming.
   function ensureAether() {
     const seedKey=String(d.G.seedStr||d.G.seed||'default');
     if(aetherBuiltSeed===seedKey)return;
@@ -156,24 +149,12 @@
   function expansionTick(){
     if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}if(!cheatPanelOpen&&$('cheatPanel')&&!$('cheatPanel').classList.contains('hidden')){$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';}
   }
-  function scheduleOverworldStructures(delay=1800){
-    const seedKey=String(d.G.seedStr||d.G.seed||'default');
-    if(overworldScheduledSeed===seedKey)return;
-    let built=false;try{built=localStorage.getItem('voxel-expansion-structures:'+seedKey)==='1';}catch(_){}
-    if(built)return;
-    overworldScheduledSeed=seedKey;
-    setTimeout(()=>{
-      if(d.state!=='play'||inAether||String(d.G.seedStr||d.G.seed||'default')!==seedKey){overworldScheduledSeed=null;return;}
-      ensureOverworldStructures();
-      try{localStorage.setItem('voxel-expansion-structures:'+seedKey,'1');}catch(_){}
-    },delay);
-  }
   function boot(){
     initUI();
     setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}},7000);
-    $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;$('cheatPanel').classList.add('hidden');try{localStorage.removeItem(returnStorageKey());}catch(_){}scheduleOverworldStructures(2200);});
+    $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;$('cheatPanel').classList.add('hidden');try{localStorage.removeItem(returnStorageKey());}catch(_){}});
     $('bCont').addEventListener('click',()=>{
-      cheatPanelOpen=false;$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';scheduleOverworldStructures(2600);
+      cheatPanelOpen=false;$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';undefined
       let checks=80;const waitForLoadedWorld=()=>{if(d.state==='play'){restoreOverworld();return;}if(checks-->0)setTimeout(waitForLoadedWorld,50);};setTimeout(waitForLoadedWorld,50);
     });
     // Reloads and death/respawn always return the player to the Overworld spawn.
