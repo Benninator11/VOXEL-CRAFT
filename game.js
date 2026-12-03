@@ -470,7 +470,7 @@ function ensureAround(x, z) { const cx = Math.floor(x) >> 4, cz = Math.floor(z) 
 // ---------- Schaden / Tod ----------
 function damagePlayer(a, cause, force) {
   if (P.invincible || state !== 'play' || P.hp <= 0) return;
-  if (!force && P.inv > 0) return;
+  if (P.invincible || (!force && P.inv > 0)) return;
   P.hp -= a; P.inv = force ? P.inv : 0.5; P.lastCause = cause;
   $('hurt').style.opacity = 1; setTimeout(() => ($('hurt').style.opacity = 0), 200);
   sfx('hurt');
