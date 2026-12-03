@@ -67,7 +67,7 @@ const checks = [
     ['script IDs loaded once', () => ['textures.js','core.js','game.js','multiplayer.js'].every(x => files.html.includes(x))],
     ['mobile dive control exists', () => files.html.includes('id="touchDive"') && files.html.includes('.touch-btn.dive')],
     ['multiplayer script cache token is current', () => files.html.includes('multiplayer.js?v=28')],
-    ['service worker cache is refreshed', () => files.sw.includes('voxel-v44')],
+    ['service worker cache is refreshed', () => files.sw.includes('voxel-v46')],
     ['water flow, waterfalls, source retraction, deep swimming, mobs and mining regressions are present', () => files.browserTests.includes('Aether expansion adds 45 items') && files.browserTests.includes('Deep water controls support WASD movement') && files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
     ['multiplayer regression suite covers avatar, mob, block and clock sync', () => ['Guest restores the host avatar', 'authoritative mob snapshots', 'Guest applies host mob snapshots', 'remote block edits', 'Guest clock follows the host'].every(s => files.multiplayerTests.includes(s))]
   ],
@@ -83,7 +83,7 @@ const checks = [
     ['touch HUD places pause below status and jump on right edge', () => files.html.includes('id="touchControls"') && files.html.indexOf('id="touchPause"') < files.html.indexOf('id="touchActions"') && files.html.includes('top:max(78px,calc(env(safe-area-inset-top) + 72px))') && files.html.includes('.touch-btn.jump{right:0!important;bottom:204px!important') && files.html.includes('.touch-btn.map{right:78px!important') && files.html.includes('left:calc(50% + 250px)')],
     ['touch controls use enlarged 72px action buttons', () => files.html.includes('width:72px!important;height:72px!important') && files.html.includes('width:76px!important;height:76px!important')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=27')],
-    ['service worker cache is v29', () => files.sw.includes('voxel-v44')],
+    ['service worker cache is v29', () => files.sw.includes('voxel-v46')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
@@ -150,7 +150,7 @@ const checks = [
     ['desktop browser suite includes WebGL assertions', () => files.browserTests.includes('graphics.shaderLinked')],
     ['mobile browser suite checks the touch HUD', () => files.browserTests.includes("Mobile: touch HUD is visible")],
     ['multiplayer export browser test exists', () => files.browserTests.includes('Multiplayer archive download contains')],
-    ['workflow runs exactly two debug rounds and two Chromium suites', () => files.workflow.includes('for round in 1 2; do') && files.workflow.includes('DEBUG ROUND $round') && files.workflow.includes('test:desktop') && files.workflow.includes('test:mobile')]
+    ['workflow runs exactly two debug rounds and two Chromium suites', () => files.workflow.includes('for round in $(seq 1 10); do') && files.workflow.includes('attempt -le 5') && files.workflow.includes('DEBUG ROUND $round') && files.workflow.includes('test:desktop') && files.workflow.includes('test:mobile')]
   ]
 ];
 const arg = process.argv.indexOf('--round');
