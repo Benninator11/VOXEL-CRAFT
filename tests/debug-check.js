@@ -19,7 +19,7 @@ const files = {
 const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
-    ['Aether expansion module parses and is loaded after game.js', () => { new vm.Script(files.expansion); return files.html.includes('expansion.js?v=2') && files.html.indexOf('game.js') < files.html.indexOf('expansion.js?v=1'); }],
+    ['Aether expansion module parses and is loaded after game.js', () => { new vm.Script(files.expansion); return files.html.includes('expansion.js?v=2') && files.html.indexOf('game.js') < files.html.indexOf('expansion.js?v=2'); }],
     ['expansion defines 45 new items and seven new mobs', () => files.expansion.includes('131+i') && files.expansion.includes('151+i') && ['wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke'].every(n => files.expansion.includes(n))],
     ['secret mode requires ten clicks on the O and grants flight plus invulnerability', () => files.html.includes('id="secretO"') && files.expansion.includes('logoClicks.length>=10') && files.expansion.includes('d.P.invincible=cheat;d.P.fly=cheat')],
     ['Aether island and two-way dimension control are implemented', () => files.expansion.includes('function ensureAether()') && files.expansion.includes('function toggleDimension()') && files.expansion.includes("b.id='dimensionBtn'")],
@@ -30,7 +30,7 @@ const checks = [
     ['entering water triggers an immediate sip', () => files.game.includes('const wasInWater = !!P.inWater') && files.game.includes('!wasInWater || P.waterSipCd <= 0')],
     ['a starter empty bottle is provided', () => files.game.includes('addItem(129, 1)')],
     ['wooden pickaxe is slower on iron but cannot block the ore drop', () => files.game.includes("tool: 'pick', pow: 3, dur: 60, r: 0") && files.game.includes('return b !== 10 || (ITEMS[s.id].r || 0) >= 1;') && files.game.includes('else if (b === 10) drop = 10;') && files.game.includes('if (!s || !toolMatchesBlock(b)) return 1;')],
-    ['mobile touch dive is wired to the dive key', () => files.html.includes('id="touchDive"') && files.game.includes("hold('touchDive',()=>keys.ShiftLeft=true,()=>keys.ShiftLeft=false)")],
+    ['mobile touch dive is wired to the dive key', () => files.html.includes('id="touchDive"') && files.game.includes("hold('touchDive',()=>keys.sneak=true,()=>keys.sneak=false)")],
     ['empty and filled bottles have dedicated item icons', () => files.textures.includes('129: 92, 130: 93') && files.textures.includes('bottleIcon(92, false); bottleIcon(93, true);')],
     ['mobs have buoyant swimming movement', () => files.game.includes('const headW =') && files.game.includes('const swimTarget =')],
     ['correct tools are faster but never required for drops', () => files.game.includes('function toolMatchesBlock(b)') && files.game.includes('function toolCanHarvest(b) { return true; }') && files.game.includes('axe: [6, 8, 14, 25, 31]') && files.game.includes('pick: [3, 9, 10, 11, 15, 17, 19]') && files.game.includes('function toolMult(b)') && files.game.includes('if (!s || !toolMatchesBlock(b)) return 1;') && files.game.includes('let drop = b, n = 1;')],
@@ -67,7 +67,7 @@ const checks = [
     ['script IDs loaded once', () => ['textures.js','core.js','game.js','multiplayer.js'].every(x => files.html.includes(x))],
     ['mobile dive control exists', () => files.html.includes('id="touchDive"') && files.html.includes('.touch-btn.dive')],
     ['multiplayer script cache token is current', () => files.html.includes('multiplayer.js?v=28')],
-    ['service worker cache is refreshed', () => files.sw.includes('voxel-v46')],
+    ['service worker cache is refreshed', () => files.sw.includes('voxel-v47')],
     ['water flow, waterfalls, source retraction, deep swimming, mobs and mining regressions are present', () => files.browserTests.includes('Aether expansion adds 45 items') && files.browserTests.includes('Deep water controls support WASD movement') && files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
     ['multiplayer regression suite covers avatar, mob, block and clock sync', () => ['Guest restores the host avatar', 'authoritative mob snapshots', 'Guest applies host mob snapshots', 'remote block edits', 'Guest clock follows the host'].every(s => files.multiplayerTests.includes(s))]
   ],
@@ -79,10 +79,10 @@ const checks = [
     ['player action browser test exists', () => files.multiplayerTests.includes('Player actions are relayed and animate the remote player')],
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v22 bereit')],
     ['inventory placement reacts to hotbar size changes', () => files.game.includes('new ResizeObserver') && files.game.includes('observe(hotbarElement)')],
-    ['inventory touch button follows the hotbar on resize', () => files.game.includes('function positionTouchInventory') && files.game.includes('bar.right + 8') && files.game.includes('positionTouchInventory))')],
+    ['inventory touch button follows the hotbar on resize', () => files.game.includes('function positionTouchInventory') && files.game.includes('bar.right + 8') && files.game.includes('requestAnimationFrame(positionTouchInventory)') && files.game.includes('observe(hotbarElement)')],
     ['touch HUD places pause below status and jump on right edge', () => files.html.includes('id="touchControls"') && files.html.indexOf('id="touchPause"') < files.html.indexOf('id="touchActions"') && files.html.includes('top:max(78px,calc(env(safe-area-inset-top) + 72px))') && files.html.includes('.touch-btn.jump{right:0!important;bottom:204px!important') && files.html.includes('.touch-btn.map{right:78px!important') && files.html.includes('left:calc(50% + 250px)')],
     ['touch controls use enlarged 72px action buttons', () => files.html.includes('width:72px!important;height:72px!important') && files.html.includes('width:76px!important;height:76px!important')],
-    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=27')],
+    ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=28')],
     ['service worker cache is v29', () => files.sw.includes('voxel-v46')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
@@ -128,7 +128,7 @@ const checks = [
     ['multiplayer JSON format exists', () => files.game.includes("format: 'VOXELCRAFT_MULTIPLAYER'")],
     ['multiplayer package embeds world', () => files.game.includes('world, multiplayer') || files.game.includes('world,\n    multiplayer')],
     ['import recognises multiplayer archive', () => files.game.includes("data.format === 'VOXELCRAFT_MULTIPLAYER'")],
-    ['import restores all session profiles', () => files.game.includes('storeMultiplayerProfiles(data.multiplayer.players)')],
+    ['import restores all session profiles', () => files.game.includes('storeMultiplayerProfiles(rows)') && files.game.includes('for (const [id, profile] of rows)')],
     ['archive warns that the live connection is not embedded', () => files.game.includes('Eine aktive PeerJS-Verbindung wird nicht gespeichert')]
   ],
   [
@@ -150,7 +150,7 @@ const checks = [
     ['desktop browser suite includes WebGL assertions', () => files.browserTests.includes('graphics.shaderLinked')],
     ['mobile browser suite checks the touch HUD', () => files.browserTests.includes("Mobile: touch HUD is visible")],
     ['multiplayer export browser test exists', () => files.browserTests.includes('Multiplayer archive download contains')],
-    ['workflow runs exactly two debug rounds and two Chromium suites', () => files.workflow.includes('for round in $(seq 1 10); do') && files.workflow.includes('attempt -le 5') && files.workflow.includes('DEBUG ROUND $round') && files.workflow.includes('test:desktop') && files.workflow.includes('test:mobile')]
+    ['workflow runs exactly two debug rounds and two Chromium suites', () => files.workflow.includes('for round in $(seq 1 10); do') && files.workflow.includes('while [ "$attempt" -le 5 ]; do') && files.workflow.includes('DEBUG ROUND $round') && files.workflow.includes('test:desktop') && files.workflow.includes('test:mobile')]
   ]
 ];
 const arg = process.argv.indexOf('--round');
