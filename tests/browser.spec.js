@@ -389,7 +389,7 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   await expect(page.locator('#cheatPanel')).not.toHaveClass(/hidden/);
   const menuData = await page.evaluate(() => ({
     items: Object.keys(DEV.ITEMS).filter(id => +id >= 131 && +id <= 175).length,
-    mobs: ['moosgolem','wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist'].filter(id => !!DEV.MOBS[id]).length,
+    mobs: ['wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke'].filter(id => !!DEV.MOBS[id]).length,
     dimensionButton: !!document.getElementById('dimensionBtn'),
     expansion: VoxelCraftExpansion.version
   }));
