@@ -59,7 +59,7 @@ test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, 
   await page.locator('#touchDive').dispatchEvent('pointerdown', { pointerId: 7, bubbles: true });
   await expect.poll(() => page.evaluate(() => DEV.keys.sneak)).toBe(true);
   await page.locator('#touchDive').dispatchEvent('pointerup', { pointerId: 7, bubbles: true });
-  await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(false);
+  await expect.poll(() => page.evaluate(() => DEV.keys.sneak)).toBe(false);
   // Recheck the tablet-landscape geometry that previously stretched the HUD to the bottom.
   await page.setViewportSize({ width: 1194, height: 834 });
   const bars = await page.locator('#bars').boundingBox();
