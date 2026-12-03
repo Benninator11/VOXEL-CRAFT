@@ -382,7 +382,8 @@ test('Water spreads seven levels, falls down and retracts when its source is rem
 });
 
 
-test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret creative mode', async ({ page }) => {
+test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret creative mode', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile-chromium', 'The full dimension construction test runs on desktop; mobile Chromium covers touch and survival controls.');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.DEV && !!window.VoxelCraftExpansion);
   for (let i = 0; i < 10; i++) await page.locator('#secretO').click();
