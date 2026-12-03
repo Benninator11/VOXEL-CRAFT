@@ -566,7 +566,7 @@ function killMob(m) {
   if (m.type === 'creeper' || (m.type === 'skeleton' && rnd() < 0.5)) drop(100, 1 + Math.floor(rnd() * 2));
   if (m.type === 'zombie' && rnd() < 0.15) drop(102, 1);
   if (m.type === 'boss') { drop(106, 5); G.bossSpawned = false; note('Nachtkoloss besiegt! +60 XP', 4000); }
-  const expansionDrops = { moosgolem:134, wildschwein:135, waldgeist:147, wolkenrochen:156, aetherdrache:175, sternenwächter:162, nebelgeist:159 };
+  const expansionDrops = { wildschwein:135, waldgeist:147, wolkenrochen:156, aetherdrache:175, sternenwächter:162, nebelgeist:159, sonnenfalke:155 };
   if (expansionDrops[m.type]) drop(expansionDrops[m.type], 1 + Math.floor(rnd() * 2));
   uiDirty = true;
 }
