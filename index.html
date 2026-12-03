@@ -318,8 +318,23 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="textures.js"></script>
 <script src="core.js"></script>
 <script src="game.js"></script>
-<script src="expansion.js?v=9"></script>
+<script src="expansion.js?v=10"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
 <script src="multiplayer.js?v=28"></script>
 </body>
 </html>
+
+/* VoxelCraft HUD fix v52: status bars must never stretch to the screen bottom. */
+#bars{
+ position:absolute!important;left:50%!important;right:auto!important;
+ top:max(8px,env(safe-area-inset-top))!important;bottom:auto!important;
+ width:max-content!important;height:14px!important;min-height:14px!important;max-height:14px!important;
+ padding:0!important;margin:0!important;background:transparent!important;border:0!important;
+ border-radius:0!important;overflow:visible!important;
+ transform:translateX(-50%)!important;align-items:stretch!important;
+}
+#bars .bar{height:14px!important;min-height:14px!important;max-height:14px!important;flex:0 0 auto!important}
+@media(pointer:coarse){
+ #bars{top:max(8px,env(safe-area-inset-top))!important;bottom:auto!important;height:13px!important;min-height:13px!important;max-height:13px!important}
+ #bars .bar{height:13px!important;min-height:13px!important;max-height:13px!important}
+}
