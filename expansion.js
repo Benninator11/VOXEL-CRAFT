@@ -175,8 +175,8 @@
   function boot(){
     initUI();
     setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}},7000);
-    $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;try{localStorage.removeItem(returnStorageKey());}catch(_){}scheduleOverworldStructures(2200);});
-    $('bCont').addEventListener('click',()=>scheduleOverworldStructures(2600));
+    $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;$('cheatPanel').classList.add('hidden');try{localStorage.removeItem(returnStorageKey());}catch(_){}scheduleOverworldStructures(2200);});
+    $('bCont').addEventListener('click',()=>{ $('cheatPanel').classList.add('hidden'); scheduleOverworldStructures(2600); });
     // Reloads and death/respawn always return the player to the Overworld spawn.
     const restoreOverworld = () => {
       if(!inAether && !d.P.isAether && Math.hypot(d.P.x-aetherSpawn.x,d.P.z-aetherSpawn.z)>64)return;
