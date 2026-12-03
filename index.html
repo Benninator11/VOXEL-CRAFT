@@ -248,6 +248,12 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 /* Prevent double-tap zoom while keeping normal pinch zoom available */
 html,body{touch-action:manipulation}
 canvas#gl,button,.slot{touch-action:manipulation}
+
+/* Aether expansion + secret creative mode */
+.dimension-button{position:absolute;right:18px;top:18px;z-index:25;padding:12px 18px;border:1px solid #8bc9ff;border-radius:12px;background:linear-gradient(145deg,#345a7aee,#182d45ee);color:#eaf7ff;font-weight:800;box-shadow:0 5px 22px #0008}
+.dimension-button.aether{background:linear-gradient(145deg,#6650a5ee,#30204fee);border-color:#d6baff}
+#cheatPanel{z-index:100;background:#050914ed;backdrop-filter:blur(10px)}.cheat-box{width:min(900px,94vw);max-height:88vh;overflow:auto;background:#182231;border:1px solid #8bb9e7;border-radius:18px;padding:18px;box-shadow:0 18px 70px #000b}.cheat-box h2{color:#a9d8ff;letter-spacing:3px}.cheat-actions{display:flex;gap:8px;flex-wrap:wrap}.cheat-box input{width:100%;margin:12px 0;padding:12px;border-radius:9px;background:#0d1724;color:#fff;border:1px solid #56718c}.cheat-box #cheatItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.cheat-box #cheatItems button{min-width:0;text-align:left;padding:8px;font-size:12px;background:#263a50;border:1px solid #46627e;color:#eef7ff}.cheat-box #cheatItems button[hidden]{display:none}
+@media(max-width:700px){.dimension-button{top:12px;right:10px;padding:9px 12px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -282,7 +288,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
  <div id="hot"></div><div id="held"></div><div id="toast"></div><div id="caption"></div><div id="dbg" class="hidden"></div><div id="savei"></div>
 </div>
 <div id="menu" class="screen">
- <div class="logo"><h1>VOXEL<span>CRAFT</span></h1><h2>S U R V I V A L</h2><div id="splash">Added new bugs to fix later</div></div>
+ <div class="logo"><h1>V<span id="secretO">O</span>XEL<span>CRAFT</span></h1><h2>S U R V I V A L</h2><div id="splash">Added new bugs to fix later</div></div>
  <div class="menubox">
   <button id="bCont">Spielstand fortsetzen</button>
   <input type="text" id="seed" placeholder="Welt-Seed (leer = zufällig)"/>
@@ -314,6 +320,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="textures.js"></script>
 <script src="core.js"></script>
 <script src="game.js"></script>
+<script src="expansion.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
 <script src="multiplayer.js?v=28"></script>
 </body>
