@@ -19,7 +19,7 @@ const files = {
 const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
-    ['Aether expansion module parses and is loaded after game.js', () => { new vm.Script(files.expansion); return files.html.includes('expansion.js?v=3') && files.html.indexOf('game.js') < files.html.indexOf('expansion.js?v=3'); }],
+    ['Aether expansion module parses and is loaded after game.js', () => { new vm.Script(files.expansion); return files.html.includes('expansion.js?v=4') && files.html.indexOf('game.js') < files.html.indexOf('expansion.js?v=3'); }],
     ['expansion defines 45 new items and seven new mobs', () => files.expansion.includes('131+i') && files.expansion.includes('151+i') && ['wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke'].every(n => files.expansion.includes(n))],
     ['secret mode requires ten clicks on the O and grants flight plus invulnerability', () => files.html.includes('id="secretO"') && files.expansion.includes('logoClicks.length>=10') && files.expansion.includes('d.P.invincible=cheat;d.P.fly=cheat')],
     ['Aether island and two-way dimension control are implemented', () => files.expansion.includes('function ensureAether()') && files.expansion.includes('function toggleDimension()') && files.expansion.includes("b.id='dimensionBtn'")],
