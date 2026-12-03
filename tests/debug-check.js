@@ -79,11 +79,11 @@ const checks = [
     ['player action browser test exists', () => files.multiplayerTests.includes('Player actions are relayed and animate the remote player')],
     ['current PeerJS build marker exists', () => files.multi.includes('PeerJS-Client v22 bereit')],
     ['inventory placement reacts to hotbar size changes', () => files.game.includes('new ResizeObserver') && files.game.includes('observe(hotbarElement)')],
-    ['inventory touch button follows the hotbar on resize', () => files.game.includes('function positionTouchInventory') && files.game.includes('bar.right + 8') && files.game.includes('requestAnimationFrame(positionTouchInventory)') && files.game.includes('observe(hotbarElement)')],
+    ['inventory touch button follows the hotbar on resize', () => files.game.includes('const positionTouchInventory = () =>') && files.game.includes('bar.right + 8') && files.game.includes('requestAnimationFrame(positionTouchInventory)') && files.game.includes('observe(hotbarElement)')],
     ['touch HUD places pause below status and jump on right edge', () => files.html.includes('id="touchControls"') && files.html.indexOf('id="touchPause"') < files.html.indexOf('id="touchActions"') && files.html.includes('top:max(78px,calc(env(safe-area-inset-top) + 72px))') && files.html.includes('.touch-btn.jump{right:0!important;bottom:204px!important') && files.html.includes('.touch-btn.map{right:78px!important') && files.html.includes('left:calc(50% + 250px)')],
     ['touch controls use enlarged 72px action buttons', () => files.html.includes('width:72px!important;height:72px!important') && files.html.includes('width:76px!important;height:76px!important')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=28')],
-    ['service worker cache is v29', () => files.sw.includes('voxel-v46')],
+    ['service worker cache is v29', () => files.sw.includes('voxel-v47')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
