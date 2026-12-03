@@ -106,7 +106,7 @@
       d.P.x=p.x;d.P.y=p.y;d.P.z=p.z;d.P.yaw=p.yaw||0;d.P.pitch=p.pitch||0;
       d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;d.P.isAether=false;d.P.spawn=p.spawn;
       try{localStorage.removeItem(returnStorageKey());}catch(_){}
-      d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');scheduleOverworldStructures(800);
+      d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');
     }
     if(window.VoxelCraftMultiplayer&&window.VoxelCraftMultiplayer.role==='host')note('Dimensionswechsel im Mehrspieler: alle Spieler bleiben lokal synchronisiert');
     d.saveGame(false);
@@ -183,7 +183,6 @@
         setTimeout(restoreOverworld,0);
       }
     }catch(_){}
-    if(location.search.includes('test'))scheduleOverworldStructures(1500);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
   window.VoxelCraftExpansion={toggleDimension,openCheat,ensureAether,version:1,get dimension(){return inAether?'aether':'overworld';},get cheat(){return cheat;}};
