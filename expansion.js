@@ -1,0 +1,166 @@
+'use strict';
+// ===== VoxelCraft: Aether & Content Expansion =====
+(() => {
+  const d = window.DEV;
+  if (!d) return;
+  const $ = id => document.getElementById(id);
+  const aetherSpawn = { x: 2048.5, y: 76.05, z: 2048.5 };
+  let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0;
+  const addItemDef = (id, n, c, extra={}) => { d.ITEMS[id] = { n, c, ...extra }; };
+  const overworldItems = [
+    ['Kupfererz', [0.78,0.42,0.22]], ['Kupferbarren',[0.88,0.52,0.28]], ['Bernstein',[0.95,0.58,0.12]],
+    ['Moosballen',[0.22,0.48,0.24]], ['Eichenrinde',[0.42,0.25,0.12]], ['Wildhonig',[0.95,0.68,0.12],{food:5}],
+    ['Blaubeeren',[0.18,0.22,0.72],{food:3}], ['Pilzsuppe',[0.72,0.52,0.42],{food:7}], ['Kräuter',[0.28,0.68,0.32]],
+    ['Leuchtkäferglas',[0.62,0.9,0.35]], ['Seil',[0.62,0.48,0.3]], ['Kompass',[0.75,0.65,0.4]],
+    ['Bronzeschlüssel',[0.72,0.48,0.2]], ['Wächterzahn',[0.86,0.84,0.68]], ['Bärenfell',[0.36,0.2,0.12]],
+    ['Falkenfeder',[0.82,0.88,0.92]], ['Runenstein',[0.38,0.62,0.78]], ['Bernsteinring',[0.95,0.55,0.08]],
+    ['Jägerbogen',[0.48,0.3,0.16],{tool:'sword',pow:7,dur:180,r:2}], ['Waldamulett',[0.3,0.72,0.42]]
+  ];
+  const aetherItems = [
+    ['Ätherstaub',[0.45,0.72,1]], ['Himmelskristall',[0.35,0.85,1]], ['Wolkenwolle',[0.88,0.94,1]],
+    ['Sternenblüte',[0.72,0.48,1],{food:4}], ['Mondbeere',[0.28,0.35,0.78],{food:5}], ['Aurorafeder',[0.55,0.92,1]],
+    ['Phönixfeder',[1,0.42,0.12]], ['Nebelharz',[0.58,0.66,0.8]], ['Himmelsessenz',[0.36,0.78,0.92]],
+    ['Aethererz',[0.4,0.62,0.92]], ['Aetherbarren',[0.5,0.76,1]], ['Sternensplitter',[0.94,0.88,1]],
+    ['Wolkenkern',[0.72,0.86,1]], ['Windkristall',[0.42,0.92,0.78]], ['Mondstein',[0.56,0.58,0.9]],
+    ['Sonnenkern',[1,0.68,0.2]], ['Himmelsseide',[0.74,0.76,0.96]], ['Äthertrank',[0.3,0.75,0.92],{drink:12}],
+    ['Sturmherz',[0.32,0.62,0.95]], ['Engelsglas',[0.76,0.92,1]], ['Wolkenkompass',[0.48,0.82,1]],
+    ['Sternenstaub',[0.92,0.86,1]], ['Aetherklinge',[0.46,0.82,1],{tool:'sword',pow:14,dur:420,r:3}],
+    ['Himmelsbogen',[0.38,0.68,0.94],{tool:'sword',pow:12,dur:360,r:3}], ['Drachenherz',[0.9,0.28,0.18]]
+  ];
+  overworldItems.forEach((v,i)=>addItemDef(131+i,v[0],v[1],v[2]||{}));
+  aetherItems.forEach((v,i)=>addItemDef(151+i,v[0],v[1],v[2]||{}));
+  const mobDefs = {
+    moosgolem:{n:'Moosgolem',w:1.0,h:1.65,hp:42,spd:1.35,col:[0.24,0.48,0.25],dmg:4,xp:16,kind:'passive'},
+    wildschwein:{n:'Wildschwein',w:0.9,h:0.9,hp:22,spd:2.8,col:[0.36,0.2,0.14],dmg:3,xp:8,kind:'melee',hostile:true},
+    waldgeist:{n:'Waldgeist',w:0.65,h:1.55,hp:26,spd:2.5,col:[0.22,0.72,0.48],dmg:3,xp:14,kind:'melee',hostile:true},
+    wolkenrochen:{n:'Wolkenrochen',w:1.4,h:0.65,hp:24,spd:2.1,col:[0.42,0.78,0.95],xp:12,kind:'passive'},
+    aetherdrache:{n:'Ätherdrache',w:1.5,h:2.1,hp:85,spd:3.1,col:[0.46,0.34,0.9],dmg:7,xp:40,kind:'melee',hostile:true},
+    sternenwächter:{n:'Sternenwächter',w:0.8,h:1.9,hp:38,spd:2.4,col:[0.82,0.76,1],dmg:5,xp:22,kind:'melee',hostile:true},
+    nebelgeist:{n:'Nebelgeist',w:0.7,h:1.4,hp:20,spd:3.2,col:[0.58,0.68,0.82],dmg:3,xp:15,kind:'melee',hostile:true}
+  };
+  Object.assign(d.MOBS,mobDefs);
+  const blocks = Array.from({length:40},(_,i)=>i).filter(i=>i>0);
+  const itemIds = [...Array(76)].map((_,i)=>100+i).filter(i=>d.ITEMS[i]);
+  function buildStructure(x,z,base,kind,sky=false) {
+    const put=(dx,dy,dz,id)=>d.setBlock(Math.floor(x+dx),base+dy,Math.floor(z+dz),id);
+    const wood=sky?8:6, stone=sky?19:11, leaf=sky?7:7;
+    const floor=(r,id)=>{for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++)put(dx,0,dz,id);};
+    if(kind===0){floor(3,stone);for(let y=1;y<=5;y++)for(const [x0,z0] of [[-3,-3],[3,-3],[-3,3],[3,3]])put(x0,y,z0,wood);floor(3,0);for(let dx=-2;dx<=2;dx++)put(dx,5,0,wood);put(0,1,0,31);}
+    else if(kind===1){floor(3,wood);for(let dx=-3;dx<=3;dx++){put(dx,1,-3,wood);put(dx,1,3,wood);}for(let dz=-3;dz<=3;dz++){put(-3,1,dz,wood);put(3,1,dz,wood);}for(let y=2;y<=4;y++)put(0,y,0,wood);put(2,1,2,31);}
+    else if(kind===2){for(let i=0;i<12;i++){const a=i*Math.PI/6,px=Math.round(Math.cos(a)*4),pz=Math.round(Math.sin(a)*4);put(px,0,pz,stone);if(i%3===0)for(let y=1;y<=3;y++)put(px,y,pz,wood);}put(0,1,0,17);}
+    else if(kind===3){floor(4,stone);for(let y=1;y<=6;y++){put(-4,y,-4,wood);put(4,y,-4,wood);put(-4,y,4,wood);put(4,y,4,wood);}for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)if(Math.abs(dx)===4||Math.abs(dz)===4)put(dx,7,dz,wood);put(0,1,0,31);}
+    else if(kind===4){floor(3,19);for(let y=1;y<=4;y++)for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)if(Math.abs(dx)===3||Math.abs(dz)===3)put(dx,y,dz,stone);for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)put(dx,5,dz,19);put(0,1,0,31);}
+    else if(kind===5){for(let y=0;y<5;y++)for(let dx=-y;dx<=y;dx++)for(let dz=-y;dz<=y;dz++)put(dx,y,dz,leaf);put(0,5,0,wood);}
+    else if(kind===6){floor(4,wood);for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)if(Math.abs(dx)===4||Math.abs(dz)===4)put(dx,1,dz,stone);for(let y=1;y<=5;y++)put(0,y,0,wood);put(0,6,0,31);}
+    else if(kind===7){floor(3,sky?19:3);for(let y=1;y<=4;y++)for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(Math.abs(dx)===2||Math.abs(dz)===2)put(dx,y,dz,wood);for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)put(dx,5,dz,wood);put(0,1,0,17);}
+    else if(kind===8){floor(3,stone);for(let y=1;y<=5;y++){put(-3,y,0,wood);put(3,y,0,wood);put(0,y,-3,wood);put(0,y,3,wood);}put(0,6,0,31);put(0,7,0,leaf);}
+    else {floor(4,stone);for(let i=0;i<8;i++){const a=i*Math.PI/4;put(Math.round(Math.cos(a)*3),1,Math.round(Math.sin(a)*3),wood);}for(let y=1;y<=7;y++)put(0,y,0,wood);put(0,8,0,17);}
+  }
+  function ensureOverworldStructures() {
+    d.ensureAround(d.P.x,d.P.z);
+    const baseX=Math.floor(d.P.x),baseZ=Math.floor(d.P.z);
+    for(let i=0;i<7;i++){
+      const ang=i*Math.PI*2/7, x=baseX+Math.round(Math.cos(ang)*34),z=baseZ+Math.round(Math.sin(ang)*34);
+      d.ensureAround(x,z);const y=d.surfaceY(x,z);
+      if(y>4&&y<84&&d.getB(x,y-1,z,0)!==0)buildStructure(x,z,y,i);
+    }
+  }
+  function ensureAether() {
+    const cx=128,cz=128;
+    for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)d.genChunk(cx+dx,cz+dz);
+    // Clear the centre above the normal terrain and make a broad floating island.
+    for(let x=-15;x<=15;x++)for(let z=-15;z<=15;z++){
+      const r=Math.hypot(x,z);
+      if(r>15)continue;
+      for(let y=66;y<=91;y++)d.setBlock(2048+x,y,2048+z,0);
+      const depth=Math.max(1,Math.floor((15-r)*0.75)+1);
+      for(let y=72-depth;y<=72;y++)d.setBlock(2048+x,y,2048+z,y===72?1:3);
+      if(r<5)d.setBlock(2048+x,72,2048+z,19);
+    }
+    // Floating satellite isles connected by slim bridges.
+    for(const [ox,oz,rad] of [[-27,-8,6],[25,-18,7],[-22,25,6],[29,23,5]]){
+      for(let x=-rad;x<=rad;x++)for(let z=-rad;z<=rad;z++)if(x*x+z*z<=rad*rad){
+        d.setBlock(2048+ox+x,69-Math.floor((x*x+z*z)/(rad*rad)*3),2048+oz+z,3);
+        d.setBlock(2048+ox+x,70-Math.floor((x*x+z*z)/(rad*rad)*3),2048+oz+z,19);
+      }
+    }
+    for(let x=-15;x<=25;x++)if(Math.abs(x)<4||Math.abs(x-25)<3)for(let z=-1;z<=1;z++)d.setBlock(2048+x,70,2048-18+z,8);
+    // Ten distinct landmarks on the main and satellite islands.
+    const sites=[[0,0],[8,5],[-8,6],[0,-9],[10,-5],[-10,-4],[0,11],[25,-18],[-27,-8],[29,23]];
+    sites.forEach(([x,z],i)=>buildStructure(2048+x,2048+z,73,i,true));
+    // Portal frame at the centre.
+    for(let y=73;y<=77;y++){d.setBlock(2046,y,2048,19);d.setBlock(2050,y,2048,19);}
+    for(let x=2046;x<=2050;x++){d.setBlock(x,73,2048,19);d.setBlock(x,77,2048,19);}
+    d.setBlock(2048,75,2048,17);
+  }
+  function toggleDimension() {
+    if(!inAether){
+      returnPoint={x:d.P.x,y:d.P.y,z:d.P.z,yaw:d.P.yaw,pitch:d.P.pitch};
+      ensureAether();inAether=true;d.P.x=aetherSpawn.x;d.P.y=aetherSpawn.y;d.P.z=aetherSpawn.z;
+      d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;
+      d.P.spawn={x:d.P.x,z:d.P.z};d.P.isAether=true;
+      note('Dimension betreten: DIE ÄTHERINSELN');
+    }else{
+      inAether=false;const p=returnPoint||{x:0.5,y:40,z:0.5};
+      d.P.x=p.x;d.P.y=p.y;d.P.z=p.z;d.P.yaw=p.yaw||0;d.P.pitch=p.pitch||0;
+      d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;d.P.isAether=false;
+      d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');
+    }
+    $('dimensionBtn').textContent=inAether?'Oberwelt':'Ätherwelt';
+    $('dimensionBtn').classList.toggle('aether',inAether);
+    if(window.VoxelCraftMultiplayer&&window.VoxelCraftMultiplayer.role==='host')note('Dimensionswechsel im Mehrspieler: alle Spieler bleiben lokal synchronisiert');
+    d.saveGame(false);
+  }
+  function openCheat() {
+    cheat=!cheat;d.P.invincible=cheat;d.P.fly=cheat;
+    $('cheatPanel').classList.toggle('hidden',!cheat);
+    $('cheatToggle').textContent=cheat?'Cheatmodus: AN':'Cheatmodus: AUS';
+    note(cheat?'Geheimmodus aktiviert · Fliegen & Unsterblichkeit':'Geheimmodus deaktiviert');
+  }
+  function populateCheats() {
+    const root=$('cheatItems');root.innerHTML='';
+    const add=(id,label,kind)=>{const b=document.createElement('button');b.textContent=label;b.dataset.id=id;b.dataset.kind=kind;root.appendChild(b);};
+    blocks.forEach(id=>add(id,'▦ '+(d.BLOCKS[id]?.n||'Block '+id),'block'));
+    itemIds.forEach(id=>add(id,'◆ '+d.ITEMS[id].n,'item'));
+  }
+  function initUI() {
+    const b=document.createElement('button');b.id='dimensionBtn';b.className='dimension-button';b.textContent='Ätherwelt';b.addEventListener('click',toggleDimension);
+    $('hud').appendChild(b);
+    const panel=document.createElement('div');panel.id='cheatPanel';panel.className='screen hidden';
+    panel.innerHTML='<div class="cheat-box"><h2>GEHEIMMODUS</h2><p>Jeder Block und jedes Item · Fliegen · Unsterblichkeit</p><div class="cheat-actions"><button id="cheatToggle">Cheatmodus: AUS</button><button id="cheatDimension">Dimension wechseln</button><button id="cheatClose">Schließen</button></div><input id="cheatSearch" placeholder="Block oder Item suchen…"><div id="cheatItems"></div></div>';
+    document.body.appendChild(panel);
+    $('cheatToggle').addEventListener('click',openCheat);
+    $('cheatDimension').addEventListener('click',toggleDimension);
+    $('cheatClose').addEventListener('click',()=>{$('cheatPanel').classList.add('hidden');});
+    $('cheatSearch').addEventListener('input',e=>{const q=e.target.value.toLowerCase();for(const b of $('cheatItems').children)b.hidden=!b.textContent.toLowerCase().includes(q);});
+    $('cheatItems').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=+b.dataset.id;if(b.dataset.kind==='block')d.addItem(id,64);else d.addItem(id,64);note('Hinzugefügt: '+(d.BLOCKS[id]?.n||d.ITEMS[id]?.n||'Item'));});
+    $('secretO').addEventListener('click',e=>{
+      const now=performance.now();logoClicks=logoClicks.filter(t=>now-t<1800);logoClicks.push(now);
+      if(logoClicks.length>=10){logoClicks=[];populateCheats();$('cheatPanel').classList.remove('hidden');note('Geheimmodus freigeschaltet!');}
+    });
+  }
+  function spawnDimensionMobs(dt){
+    if(d.state!=='play')return;spawnClock-=dt;if(spawnClock>0)return;spawnClock=7;
+    const types=inAether?['wolkenrochen','aetherdrache','sternenwächter','nebelgeist']:['moosgolem','wildschwein','waldgeist'];
+    const current=d.mobs().filter(m=>types.includes(m.type)).length;
+    if(current>=5)return;
+    const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
+    const y=inAether?73:d.surfaceY(x,z);
+    if(y>2&&y<90)d.spawnMob(types[Math.floor(Math.random()*types.length)],x,y+0.1,z);
+  }
+  function expansionTick(){
+    if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}
+  }
+  function boot(){
+    initUI();
+    const originalStep=d.step;
+    d.step=(dt)=>{originalStep(dt);spawnDimensionMobs(dt);expansionTick();};
+    // The seven overworld landmarks are placed away from the initial spawn.
+    if(!window.__voxelExpansionBuilt){
+      window.__voxelExpansionBuilt=true;
+      setTimeout(()=>{if(!inAether)ensureOverworldStructures();},1200);
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+  window.VoxelCraftExpansion={toggleDimension,openCheat,ensureAether,version:1,get dimension(){return inAether?'aether':'overworld';},get cheat(){return cheat;}};
+})();
