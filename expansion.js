@@ -5,7 +5,7 @@
   if (!d) return;
   const $ = id => document.getElementById(id);
   const aetherSpawn = { x: 2048.5, y: 76.05, z: 2048.5 };
-  let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0;
+  let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0, aetherBuilt = false;
   const addItemDef = (id, n, c, extra={}) => { d.ITEMS[id] = { n, c, ...extra }; };
   const overworldItems = [
     ['Kupfererz', [0.78,0.42,0.22]], ['Kupferbarren',[0.88,0.52,0.28]], ['Bernstein',[0.95,0.58,0.12]],
@@ -45,7 +45,7 @@
     const put=(dx,dy,dz,id)=>d.setBlock(Math.floor(x+dx),base+dy,Math.floor(z+dz),id);
     const wood=sky?8:6, stone=sky?19:11, leaf=sky?7:7;
     const floor=(r,id)=>{for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++)put(dx,0,dz,id);};
-    if(kind===0){floor(3,stone);for(let y=1;y<=5;y++)for(const [x0,z0] of [[-3,-3],[3,-3],[-3,3],[3,3]])put(x0,y,z0,wood);floor(3,0);for(let dx=-2;dx<=2;dx++)put(dx,5,0,wood);put(0,1,0,31);}
+    if(kind===0){floor(3,stone);for(let y=1;y<=5;y++)for(const [x0,z0] of [[-3,-3],[3,-3],[-3,3],[3,3]])put(x0,y,z0,wood);for(let dx=-2;dx<=2;dx++)put(dx,5,0,wood);put(0,1,0,31);}
     else if(kind===1){floor(3,wood);for(let dx=-3;dx<=3;dx++){put(dx,1,-3,wood);put(dx,1,3,wood);}for(let dz=-3;dz<=3;dz++){put(-3,1,dz,wood);put(3,1,dz,wood);}for(let y=2;y<=4;y++)put(0,y,0,wood);put(2,1,2,31);}
     else if(kind===2){for(let i=0;i<12;i++){const a=i*Math.PI/6,px=Math.round(Math.cos(a)*4),pz=Math.round(Math.sin(a)*4);put(px,0,pz,stone);if(i%3===0)for(let y=1;y<=3;y++)put(px,y,pz,wood);}put(0,1,0,17);}
     else if(kind===3){floor(4,stone);for(let y=1;y<=6;y++){put(-4,y,-4,wood);put(4,y,-4,wood);put(-4,y,4,wood);put(4,y,4,wood);}for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)if(Math.abs(dx)===4||Math.abs(dz)===4)put(dx,7,dz,wood);put(0,1,0,31);}
@@ -66,6 +66,8 @@
     }
   }
   function ensureAether() {
+    if(aetherBuilt)return;
+    aetherBuilt=true;
     const cx=128,cz=128;
     for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)d.genChunk(cx+dx,cz+dz);
     // Clear the centre above the normal terrain and make a broad floating island.
@@ -153,12 +155,12 @@
   }
   function boot(){
     initUI();
-    const originalStep=d.step;
-    d.step=(dt)=>{originalStep(dt);spawnDimensionMobs(dt);expansionTick();};
+    setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}},7000);
     // The seven overworld landmarks are placed away from the initial spawn.
     if(!window.__voxelExpansionBuilt){
       window.__voxelExpansionBuilt=true;
-      setTimeout(()=>{if(!inAether)ensureOverworldStructures();},1200);
+      let built=false;try{built=localStorage.getItem('voxel-expansion-structures:'+String(d.G.seedStr||d.G.seed))==='1';}catch(_){}
+      if(!built)setTimeout(()=>{if(!inAether){ensureOverworldStructures();try{localStorage.setItem('voxel-expansion-structures:'+String(d.G.seedStr||d.G.seed),'1');}catch(_){}}},1200);
     }
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
