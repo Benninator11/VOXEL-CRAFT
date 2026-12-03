@@ -4,7 +4,7 @@
   const d = window.DEV;
   if (!d) return;
   const $ = id => document.getElementById(id);
-  const aetherSpawn = { x: 2048.5, y: 76.05, z: 2048.5 };
+  const aetherSpawn = { x: 2048.5, y: 73.05, z: 2048.5 };
   let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0, aetherBuilt = false;
   const addItemDef = (id, n, c, extra={}) => { d.ITEMS[id] = { n, c, ...extra }; };
   const overworldItems = [
