@@ -5,6 +5,7 @@
   if (!d) return;
   const $ = id => document.getElementById(id);
   const aetherSpawn = { x: 2048.5, y: 73.05, z: 2048.5 };
+  const returnStorageKey = () => 'voxel-overworld-return:' + String(d.G.seedStr || d.G.seed || 'default');
   let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0, aetherBuiltSeed = null, overworldScheduledSeed = null;
   const addItemDef = (id, n, c, extra={}) => { d.ITEMS[id] = { n, c, ...extra }; };
   const overworldItems = [
@@ -102,14 +103,16 @@
   function toggleDimension() {
     if(!inAether){
       returnPoint={x:d.P.x,y:d.P.y,z:d.P.z,yaw:d.P.yaw,pitch:d.P.pitch,spawn:d.P.spawn?{...d.P.spawn}:null};
+      try{localStorage.setItem(returnStorageKey(),JSON.stringify(returnPoint));}catch(_){}
       ensureAether();inAether=true;d.P.x=aetherSpawn.x;d.P.y=aetherSpawn.y;d.P.z=aetherSpawn.z;
       d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;
-      d.P.spawn={x:d.P.x,z:d.P.z};d.P.isAether=true;
+      d.P.isAether=true;
       note('Dimension betreten: DIE ÄTHERINSELN');
     }else{
       inAether=false;const p=returnPoint||{x:0.5,y:40,z:0.5};
       d.P.x=p.x;d.P.y=p.y;d.P.z=p.z;d.P.yaw=p.yaw||0;d.P.pitch=p.pitch||0;
       d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;d.P.isAether=false;d.P.spawn=p.spawn;
+      try{localStorage.removeItem(returnStorageKey());}catch(_){}
       d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');scheduleOverworldStructures(800);
     }
     $('dimensionBtn').textContent=inAether?'Oberwelt':'Ätherwelt';
@@ -172,8 +175,35 @@
   function boot(){
     initUI();
     setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}},7000);
-    $('bNew').addEventListener('click',()=>scheduleOverworldStructures(2200));
+    $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;try{localStorage.removeItem(returnStorageKey());}catch(_){}scheduleOverworldStructures(2200);});
     $('bCont').addEventListener('click',()=>scheduleOverworldStructures(2600));
+    // Reloads and death/respawn always return the player to the Overworld spawn.
+    const restoreOverworld = () => {
+      if(!inAether && !d.P.isAether && Math.hypot(d.P.x-aetherSpawn.x,d.P.z-aetherSpawn.z)>64)return;
+      let saved=null;try{saved=JSON.parse(localStorage.getItem(returnStorageKey())||'null');}catch(_){}
+      const spawn=saved||returnPoint;
+      const fallback=d.P.spawn&&Math.hypot(d.P.spawn.x-aetherSpawn.x,d.P.spawn.z-aetherSpawn.z)>64?d.P.spawn:(d.G.worldSpawn||{x:0.5,z:0.5});
+      const p=spawn||{x:fallback.x,y:d.surfaceY(fallback.x,fallback.z)+0.05,z:fallback.z,spawn:fallback};
+      inAether=false;returnPoint=null;d.P.isAether=false;d.P.spawn=p.spawn||fallback;
+      d.P.x=p.x;d.P.z=p.z;d.P.y=p.y||d.surfaceY(p.x,p.z)+0.05;
+      d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;
+      d.ensureAround(d.P.x,d.P.z);
+      $('dimensionBtn').textContent='Ätherwelt';$('dimensionBtn').classList.remove('aether');
+      try{localStorage.removeItem(returnStorageKey());}catch(_){}
+    };
+    document.addEventListener('click',ev=>{
+      if(ev.target&&(['bResp','bTp'].includes(ev.target.id))&&inAether){
+        if(ev.target.id==='bTp')d.P.deathPos=null;
+        setTimeout(restoreOverworld,0);
+      }
+    },true);
+    try{
+      const saved=JSON.parse(localStorage.getItem(returnStorageKey())||'null');
+      if(d.P.isAether || Math.hypot(d.P.x-aetherSpawn.x,d.P.z-aetherSpawn.z)<64){
+        if(saved) returnPoint=saved;
+        setTimeout(restoreOverworld,0);
+      }
+    }catch(_){}
     if(location.search.includes('test'))scheduleOverworldStructures(1500);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
