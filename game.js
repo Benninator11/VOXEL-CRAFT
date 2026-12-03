@@ -469,7 +469,7 @@ function ensureAround(x, z) { const cx = Math.floor(x) >> 4, cz = Math.floor(z) 
 
 // ---------- Schaden / Tod ----------
 function damagePlayer(a, cause, force) {
-  if (state !== 'play' || P.hp <= 0) return;
+  if (P.invincible || state !== 'play' || P.hp <= 0) return;
   if (!force && P.inv > 0) return;
   P.hp -= a; P.inv = force ? P.inv : 0.5; P.lastCause = cause;
   $('hurt').style.opacity = 1; setTimeout(() => ($('hurt').style.opacity = 0), 200);
@@ -957,7 +957,10 @@ function step(dt) {
   const k = Math.min(1, dt * (P.og ? 12 : P.inWater ? 3.2 : 3));
   P.vx += (wx * spd - P.vx) * k; P.vz += (wz * spd - P.vz) * k;
   if (keys.jump && !P.inWater && P.og) P.vy = 8.6;
-  if (!P.inWater) P.vy -= 28 * dt;
+  if (P.fly) {
+    const lift = (keys.jump ? 1 : 0) - (keys.sneak ? 1 : 0);
+    P.vy += (lift * 7 - P.vy) * Math.min(1, dt * 8);
+  } else if (!P.inWater) P.vy -= 28 * dt;
   if (P.inWater) P.vy = clamp(P.vy, -3.4, 4.2);
   if (P.vy < -45) P.vy = -45;
   const wasG = P.og; moveBody(P, 0.6, 1.8, dt);
@@ -1201,6 +1204,14 @@ function drawMob(dyn, m) {
     L(0.12,0.18,-0.04,0.52+flap,0.32,0.04,[0.3,0.25,0.38]);
     L(-0.08,0.34,0.1,-0.02,0.42,0.16,[0.9,0.1,0.15]);
     L(0.02,0.34,0.1,0.08,0.42,0.16,[0.9,0.1,0.15]);
+  } else {
+    const c=d.col, bob=Math.sin(m.walk*2)*0.035;
+    L(-0.34,0.08+bob,-0.28,0.34,0.72+bob,0.28,c);
+    L(-0.25,0.55+bob,0.25,-0.08,0.9+bob,0.42,c.map(v=>Math.min(1.2,v*1.22)));
+    L(0.08,0.55+bob,0.25,0.25,0.9+bob,0.42,c.map(v=>Math.min(1.2,v*1.22)));
+    L(-0.1,0.68+bob,0.415,-0.04,0.76+bob,0.44,[0.04,0.035,0.06]);
+    L(0.04,0.68+bob,0.415,0.1,0.76+bob,0.44,[0.04,0.035,0.06]);
+    L(-0.27,0.02+bob,-0.18,-0.12,0.22+bob,0.04,c); L(0.12,0.02+bob,-0.18,0.27,0.22+bob,0.04,c);
   }
 }
 const blockTint = (id) => (BLOCKS[id] ? BLOCKS[id].c : [1, 1, 1]);
@@ -1692,7 +1703,7 @@ requestAnimationFrame(frame);
 })();
 
 // Dev-Konsole
-window.DEV = { P, G, W, inv, ITEMS, BLOCKS, WATER, WATER_LEVEL, WATER_HEIGHT, waterContains, waterTick, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
+window.DEV = { P, G, W, inv, ITEMS, BLOCKS, MOBS, WATER, WATER_LEVEL, WATER_HEIGHT, waterContains, waterTick, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, genChunk, ensureAround, surfaceY, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
 window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
