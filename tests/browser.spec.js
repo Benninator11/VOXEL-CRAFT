@@ -60,6 +60,9 @@ test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, 
   await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(true);
   await page.locator('#touchDive').dispatchEvent('pointerup', { pointerId: 7, bubbles: true });
   await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(false);
+  const bars = await page.locator('#bars').boundingBox();
+  expect(bars.height).toBeLessThanOrEqual(20);
+  expect(bars.y).toBeLessThan(40);
   const display = await page.locator('#touchControls').evaluate(el => getComputedStyle(el).display);
   expect(display).toBe('block');
   await page.locator('#touchPause').click();
@@ -397,6 +400,7 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   expect(menuData.items).toBe(45);
   expect(menuData.mobs).toBe(7);
   expect(menuData.expansion).toBe(1);
+  expect(menuData.dimensionButton).toBe(false);
   const cheat = await page.evaluate(() => ({ fly: DEV.P.fly, invincible: DEV.P.invincible }));
   expect(cheat.fly).toBe(true);
   expect(cheat.invincible).toBe(true);
@@ -406,7 +410,7 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   await page.waitForFunction(() => [...DEV.chunks.values()].some(chunk => chunk.mesh), { timeout: 60000 });
   const webgl = await page.evaluate(() => { const gl = document.getElementById('gl').getContext('webgl'); return !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS) && gl.getError() === 0); });
   expect(webgl).toBe(true);
-  await page.locator('#dimensionBtn').click();
+  await page.evaluate(() => VoxelCraftExpansion.toggleDimension());
   await expect.poll(() => page.evaluate(() => VoxelCraftExpansion.dimension)).toBe('aether');
   const island = await page.evaluate(() => ({
     y: DEV.P.y,
@@ -426,7 +430,5 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   expect(respawn.isAether).toBe(false);
   expect(respawn.x).toBeCloseTo(overworldSpawn.x, 1);
   expect(respawn.z).toBeCloseTo(overworldSpawn.z, 1);
-  const dimensionBounds = await page.locator('#dimensionBtn').boundingBox();
-  expect(dimensionBounds.x).toBeLessThan(80);
-  expect(dimensionBounds.y).toBeGreaterThan(200);
+  expect(await page.locator('#dimensionBtn').count()).toBe(0);
 });
