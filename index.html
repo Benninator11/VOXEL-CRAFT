@@ -90,7 +90,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 .pad-ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#ffffff20 0 42%,#1119 44% 68%,#ffffff25 70% 73%,#0008 75%);border:2px solid #ffffff70;box-shadow:0 3px 14px #0008,inset 0 0 14px #0008}
 #moveStick{position:absolute;width:43%;height:43%;border-radius:50%;background:linear-gradient(145deg,#dce8d7f0,#65765de8);border:2px solid #f4fff0;box-shadow:0 3px 8px #0009,inset 0 2px 3px #fff8;transform:translate(0,0)}
 .pad-label{position:absolute;bottom:-18px;color:#fff9;font:700 9px monospace;letter-spacing:2px;text-shadow:1px 1px #000}
-#lookPad{position:absolute;right:0;top:0;width:54%;height:72%;pointer-events:auto}
+#lookPad{position:absolute;right:0;top:0;width:54%;height:72%;pointer-events:auto;background:transparent!important;box-shadow:none!important;outline:0!important}
 #touchActions{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(18px,calc(env(safe-area-inset-bottom) + 14px));width:178px;height:210px;pointer-events:none}
 .touch-btn{position:absolute!important;min-width:0!important;width:54px;height:54px;padding:0!important;border-radius:50%!important;display:grid;place-items:center;background:linear-gradient(145deg,#65745cdd,#28352ddd)!important;border:2px solid #e6f4d9!important;box-shadow:0 3px 9px #0009,inset 0 1px 2px #fff7!important;color:#fff!important;font:900 19px monospace!important;letter-spacing:0!important;text-shadow:1px 2px #000!important;pointer-events:auto;user-select:none;-webkit-user-select:none}
 .touch-btn:active,.touch-btn.pressed{transform:scale(.92)!important;background:linear-gradient(145deg,#a1c77d,#435d38)!important}
@@ -252,7 +252,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
 /* Aether expansion + secret creative mode */
 .dimension-button{position:absolute;left:16px;top:50%;right:auto;transform:translateY(-50%);z-index:25;padding:12px 18px;border:1px solid #8bc9ff;border-radius:12px;background:linear-gradient(145deg,#345a7aee,#182d45ee);color:#eaf7ff;font-weight:800;box-shadow:0 5px 22px #0008}
 .dimension-button.aether{background:linear-gradient(145deg,#6650a5ee,#30204fee);border-color:#d6baff}
-#cheatPanel{z-index:100;background:#050914ed;backdrop-filter:blur(10px)}.cheat-box{width:min(900px,94vw);max-height:88vh;overflow:auto;background:#182231;border:1px solid #8bb9e7;border-radius:18px;padding:18px;box-shadow:0 18px 70px #000b}.cheat-box h2{color:#a9d8ff;letter-spacing:3px}.cheat-actions{display:flex;gap:8px;flex-wrap:wrap}.cheat-box input{width:100%;margin:12px 0;padding:12px;border-radius:9px;background:#0d1724;color:#fff;border:1px solid #56718c}.cheat-box #cheatItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.cheat-box #cheatItems button{min-width:0;text-align:left;padding:8px;font-size:12px;background:#263a50;border:1px solid #46627e;color:#eef7ff}.cheat-box #cheatItems button[hidden]{display:none}
+#cheatPanel{z-index:100;background:transparent;backdrop-filter:none;pointer-events:none}#cheatPanel .cheat-box{pointer-events:auto}.cheat-box{width:min(900px,94vw);max-height:88vh;overflow:auto;background:#182231;border:1px solid #8bb9e7;border-radius:18px;padding:18px;box-shadow:0 18px 70px #000b}.cheat-box h2{color:#a9d8ff;letter-spacing:3px}.cheat-actions{display:flex;gap:8px;flex-wrap:wrap}.cheat-box input{width:100%;margin:12px 0;padding:12px;border-radius:9px;background:#0d1724;color:#fff;border:1px solid #56718c}.cheat-box #cheatItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.cheat-box #cheatItems button{min-width:0;text-align:left;padding:8px;font-size:12px;background:#263a50;border:1px solid #46627e;color:#eef7ff}.cheat-box #cheatItems button[hidden]{display:none}
 @media(max-width:700px){.dimension-button{left:10px;top:50%;right:auto;padding:9px 12px;font-size:12px;transform:translateY(-50%)}}
 </style>
 </head>
@@ -320,7 +320,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="textures.js"></script>
 <script src="core.js"></script>
 <script src="game.js"></script>
-<script src="expansion.js?v=4"></script>
+<script src="expansion.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
 <script src="multiplayer.js?v=28"></script>
 </body>
