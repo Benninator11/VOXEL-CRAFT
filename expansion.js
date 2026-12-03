@@ -5,7 +5,7 @@
   if (!d) return;
   const $ = id => document.getElementById(id);
   const aetherSpawn = { x: 2048.5, y: 73.05, z: 2048.5 };
-  let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0, aetherBuilt = false;
+  let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0, aetherBuiltSeed = null, overworldScheduledSeed = null;
   const addItemDef = (id, n, c, extra={}) => { d.ITEMS[id] = { n, c, ...extra }; };
   const overworldItems = [
     ['Kupfererz', [0.78,0.42,0.22]], ['Kupferbarren',[0.88,0.52,0.28]], ['Bernstein',[0.95,0.58,0.12]],
@@ -57,6 +57,7 @@
     else {floor(4,stone);for(let i=0;i<8;i++){const a=i*Math.PI/4;put(Math.round(Math.cos(a)*3),1,Math.round(Math.sin(a)*3),wood);}for(let y=1;y<=7;y++)put(0,y,0,wood);put(0,8,0,17);}
   }
   function ensureOverworldStructures() {
+    if(window.VoxelCraftMultiplayer&&window.VoxelCraftMultiplayer.role==='guest')return;
     const baseX=Math.floor(d.P.x),baseZ=Math.floor(d.P.z);
     for(let i=0;i<7;i++){
       const ang=i*Math.PI*2/7, x=baseX+Math.round(Math.cos(ang)*34),z=baseZ+Math.round(Math.sin(ang)*34);
@@ -65,11 +66,12 @@
     }
   }
   function ensureAether() {
-    if(aetherBuilt)return;
-    aetherBuilt=true;
+    const seedKey=String(d.G.seedStr||d.G.seed||'default');
+    if(aetherBuiltSeed===seedKey)return;
+    aetherBuiltSeed=seedKey;
     const cx=128,cz=128;
     for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)d.genChunk(cx+dx,cz+dz);
-    let already=false;try{already=localStorage.getItem('voxel-aether-built:'+String(d.G.seedStr||d.G.seed))==='1';}catch(_){}
+    let already=false;try{already=localStorage.getItem('voxel-aether-built:'+seedKey)==='1';}catch(_){}
     if(already)return;
     // Clear the centre above the normal terrain and make a broad floating island.
     for(let x=-15;x<=15;x++)for(let z=-15;z<=15;z++){
@@ -95,7 +97,7 @@
     for(let y=73;y<=77;y++){d.setBlock(2046,y,2048,19);d.setBlock(2050,y,2048,19);}
     for(let x=2046;x<=2050;x++){d.setBlock(x,73,2048,19);d.setBlock(x,77,2048,19);}
     d.setBlock(2048,75,2048,17);
-    try{localStorage.setItem('voxel-aether-built:'+String(d.G.seedStr||d.G.seed),'1');}catch(_){}
+    try{localStorage.setItem('voxel-aether-built:'+seedKey,'1');}catch(_){}
   }
   function toggleDimension() {
     if(!inAether){
@@ -155,15 +157,24 @@
   function expansionTick(){
     if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}
   }
+  function scheduleOverworldStructures(delay=1800){
+    const seedKey=String(d.G.seedStr||d.G.seed||'default');
+    if(overworldScheduledSeed===seedKey)return;
+    let built=false;try{built=localStorage.getItem('voxel-expansion-structures:'+seedKey)==='1';}catch(_){}
+    if(built)return;
+    overworldScheduledSeed=seedKey;
+    setTimeout(()=>{
+      if(d.state!=='play'||inAether||String(d.G.seedStr||d.G.seed||'default')!==seedKey){overworldScheduledSeed=null;return;}
+      ensureOverworldStructures();
+      try{localStorage.setItem('voxel-expansion-structures:'+seedKey,'1');}catch(_){}
+    },delay);
+  }
   function boot(){
     initUI();
     setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}},7000);
-    // The seven overworld landmarks are placed away from the initial spawn.
-    if(!window.__voxelExpansionBuilt){
-      window.__voxelExpansionBuilt=true;
-      let built=false;try{built=localStorage.getItem('voxel-expansion-structures:'+String(d.G.seedStr||d.G.seed))==='1';}catch(_){}
-      if(!built)setTimeout(()=>{if(!inAether){ensureOverworldStructures();try{localStorage.setItem('voxel-expansion-structures:'+String(d.G.seedStr||d.G.seed),'1');}catch(_){}}},1200);
-    }
+    $('bNew').addEventListener('click',()=>scheduleOverworldStructures(2200));
+    $('bCont').addEventListener('click',()=>scheduleOverworldStructures(2600));
+    if(location.search.includes('test'))scheduleOverworldStructures(1500);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
   window.VoxelCraftExpansion={toggleDimension,openCheat,ensureAether,version:1,get dimension(){return inAether?'aether':'overworld';},get cheat(){return cheat;}};
