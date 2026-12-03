@@ -121,8 +121,8 @@
     d.saveGame(false);
   }
   function openCheat() {
-    cheat=!cheat;d.P.invincible=cheat;d.P.fly=cheat;
-    $('cheatPanel').classList.toggle('hidden',!cheat);
+    cheat=!cheat;d.P.invincible=cheat;d.P.fly=cheat;cheatPanelOpen=cheat;
+    $('cheatPanel').classList.toggle('hidden',!cheatPanelOpen);
     $('cheatToggle').textContent=cheat?'Cheatmodus: AN':'Cheatmodus: AUS';
     note(cheat?'Geheimmodus aktiviert · Fliegen & Unsterblichkeit':'Geheimmodus deaktiviert');
   }
@@ -135,17 +135,17 @@
   function initUI() {
     const b=document.createElement('button');b.id='dimensionBtn';b.className='dimension-button';b.textContent='Ätherwelt';b.addEventListener('click',toggleDimension);
     $('hud').appendChild(b);
-    const panel=document.createElement('div');panel.id='cheatPanel';panel.className='screen hidden';
+    const panel=document.createElement('div');panel.id='cheatPanel';panel.className='screen hidden';panel.style.display='none';
     panel.innerHTML='<div class="cheat-box"><h2>GEHEIMMODUS</h2><p>Jeder Block und jedes Item · Fliegen · Unsterblichkeit</p><div class="cheat-actions"><button id="cheatToggle">Cheatmodus: AUS</button><button id="cheatDimension">Dimension wechseln</button><button id="cheatClose">Schließen</button></div><input id="cheatSearch" placeholder="Block oder Item suchen…"><div id="cheatItems"></div></div>';
     document.body.appendChild(panel);
     $('cheatToggle').addEventListener('click',openCheat);
     $('cheatDimension').addEventListener('click',toggleDimension);
-    $('cheatClose').addEventListener('click',()=>{$('cheatPanel').classList.add('hidden');});
+    $('cheatClose').addEventListener('click',()=>{cheatPanelOpen=false;$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';});
     $('cheatSearch').addEventListener('input',e=>{const q=e.target.value.toLowerCase();for(const b of $('cheatItems').children)b.hidden=!b.textContent.toLowerCase().includes(q);});
     $('cheatItems').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=+b.dataset.id;if(b.dataset.kind==='block')d.addItem(id,64);else d.addItem(id,64);note('Hinzugefügt: '+(d.BLOCKS[id]?.n||d.ITEMS[id]?.n||'Item'));});
     $('secretO').addEventListener('click',e=>{
       const now=performance.now();logoClicks=logoClicks.filter(t=>now-t<1800);logoClicks.push(now);
-      if(logoClicks.length>=10){logoClicks=[];populateCheats();$('cheatPanel').classList.remove('hidden');if(!cheat){cheat=true;d.P.invincible=true;d.P.fly=true;$('cheatToggle').textContent='Cheatmodus: AN';}note('Geheimmodus freigeschaltet · Fliegen & Unsterblichkeit aktiv!');}
+      if(logoClicks.length>=10){logoClicks=[];populateCheats();cheatPanelOpen=true;$('cheatPanel').style.display='flex';$('cheatPanel').classList.remove('hidden');if(!cheat){cheat=true;d.P.invincible=true;d.P.fly=true;$('cheatToggle').textContent='Cheatmodus: AN';}note('Geheimmodus freigeschaltet · Fliegen & Unsterblichkeit aktiv!');}
     });
   }
   function spawnDimensionMobs(dt){
@@ -158,7 +158,7 @@
     if(y>2&&y<90)d.spawnMob(types[Math.floor(Math.random()*types.length)],x,y+0.1,z);
   }
   function expansionTick(){
-    if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}
+    if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}if(!cheatPanelOpen&&$('cheatPanel')&&!$('cheatPanel').classList.contains('hidden')){$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';}
   }
   function scheduleOverworldStructures(delay=1800){
     const seedKey=String(d.G.seedStr||d.G.seed||'default');
@@ -177,7 +177,7 @@
     setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}},7000);
     $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;$('cheatPanel').classList.add('hidden');try{localStorage.removeItem(returnStorageKey());}catch(_){}scheduleOverworldStructures(2200);});
     $('bCont').addEventListener('click',()=>{
-      $('cheatPanel').classList.add('hidden');scheduleOverworldStructures(2600);
+      cheatPanelOpen=false;$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';scheduleOverworldStructures(2600);
       let checks=80;const waitForLoadedWorld=()=>{if(d.state==='play'){restoreOverworld();return;}if(checks-->0)setTimeout(waitForLoadedWorld,50);};setTimeout(waitForLoadedWorld,50);
     });
     // Reloads and death/respawn always return the player to the Overworld spawn.
