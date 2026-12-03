@@ -62,7 +62,7 @@
     for(let i=0;i<7;i++){
       const ang=i*Math.PI*2/7, x=baseX+Math.round(Math.cos(ang)*34),z=baseZ+Math.round(Math.sin(ang)*34);
       d.ensureAround(x,z);const y=d.surfaceY(x,z);
-      if(y>4&&y<84&&d.getB(x,y-1,z,0)!==0)buildStructure(x,z,y,i);
+      if(y>4&&y<84&&d.getB(x,y-1,z,0)!==0)buildStructure(x,z,y-1,i);
     }
   }
   function ensureAether() {
@@ -91,7 +91,7 @@
     for(let x=-15;x<=25;x++)if(Math.abs(x)<4||Math.abs(x-25)<3)for(let z=-1;z<=1;z++)d.setBlock(2048+x,70,2048-18+z,8);
     // Ten distinct landmarks on the main and satellite islands.
     const sites=[[0,0],[8,5],[-8,6],[0,-9],[10,-5],[-10,-4],[0,11],[25,-18],[-27,-8],[29,23]];
-    sites.forEach(([x,z],i)=>buildStructure(2048+x,2048+z,i>=7?71:73,i,true));
+    sites.forEach(([x,z],i)=>buildStructure(2048+x,2048+z,i>=7?70:72,i,true));
     // Portal frame at the centre.
     for(let y=73;y<=77;y++){d.setBlock(2046,y,2048,19);d.setBlock(2050,y,2048,19);}
     for(let x=2046;x<=2050;x++){d.setBlock(x,73,2048,19);d.setBlock(x,77,2048,19);}
