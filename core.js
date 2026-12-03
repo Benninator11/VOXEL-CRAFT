@@ -198,7 +198,7 @@ function genChunk(cx, cz) {
       else if (depth === 0) id = top;
       else if (depth <= sd) id = biome === 8 ? [21, 29, 20, 21, 20, 29][y % 6] : sub;
       else if (y > 4) { const o = hash3(wx, y, wz, 777); if (o < 0.012 && y < 50) id = 9; else if (o > 0.994 && y < 32) id = 10; else if (o < 0.02 && y < 36) id = hash3(wx, y, wz, 778) < 0.5 ? 22 : 3; }
-      if (y > 4 && y < h - 2) { const caveA = Math.abs(noise3(wx * 0.038, y * 0.052, wz * 0.038, 41) - 0.5), caveB = Math.abs(noise3(wx * 0.041 + 37, y * 0.058, wz * 0.041 - 19, 59) - 0.5); if (caveA < 0.075 && caveB < 0.082) id = 0; }
+      if (id === 3 && y > 4 && y < h - 2 && Math.abs(noise3(wx * 0.038, y * 0.052, wz * 0.038, 41) - 0.5) < 0.015) id = 0;
       b[idx(x, y, z)] = id;
     }
     for (let y = h + 1; y <= (river || lake ? waterLevel : SEA); y++) b[idx(x, y, z)] = 5;
