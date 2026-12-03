@@ -100,7 +100,7 @@
   }
   function toggleDimension() {
     if(!inAether){
-      returnPoint={x:d.P.x,y:d.P.y,z:d.P.z,yaw:d.P.yaw,pitch:d.P.pitch};
+      returnPoint={x:d.P.x,y:d.P.y,z:d.P.z,yaw:d.P.yaw,pitch:d.P.pitch,spawn:d.P.spawn?{...d.P.spawn}:null};
       ensureAether();inAether=true;d.P.x=aetherSpawn.x;d.P.y=aetherSpawn.y;d.P.z=aetherSpawn.z;
       d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;
       d.P.spawn={x:d.P.x,z:d.P.z};d.P.isAether=true;
@@ -108,7 +108,7 @@
     }else{
       inAether=false;const p=returnPoint||{x:0.5,y:40,z:0.5};
       d.P.x=p.x;d.P.y=p.y;d.P.z=p.z;d.P.yaw=p.yaw||0;d.P.pitch=p.pitch||0;
-      d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;d.P.isAether=false;
+      d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;d.P.isAether=false;d.P.spawn=p.spawn;
       d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');
     }
     $('dimensionBtn').textContent=inAether?'Oberwelt':'Ätherwelt';
