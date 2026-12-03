@@ -3,11 +3,11 @@
 const $ = (id) => document.getElementById(id);
 const TEST = location.search.includes('test');
 const TOUCH_DEVICE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0 && window.matchMedia('(pointer:coarse)').matches);
-const settings = { rd: 4, fov: 75, sens: 1, fog: 1, vol: 0.5, cb: false, rm: false, cap: false };
+const settings = { rd: 5, fov: 75, sens: 1, fog: 1, vol: 0.5, cb: false, rm: false, cap: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('vs_settings') || '{}')); } catch (e) { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('vs_settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-settings.rd = clamp(Number(settings.rd) || 4, 3, 6);
+settings.rd = clamp(Number(settings.rd) || 5, 3, 7);
 const rnd = Math.random;
 
 // ---------- Items ----------
@@ -1708,7 +1708,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=53',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=54',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
