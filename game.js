@@ -566,6 +566,8 @@ function killMob(m) {
   if (m.type === 'creeper' || (m.type === 'skeleton' && rnd() < 0.5)) drop(100, 1 + Math.floor(rnd() * 2));
   if (m.type === 'zombie' && rnd() < 0.15) drop(102, 1);
   if (m.type === 'boss') { drop(106, 5); G.bossSpawned = false; note('Nachtkoloss besiegt! +60 XP', 4000); }
+  const expansionDrops = { moosgolem:134, wildschwein:135, waldgeist:147, wolkenrochen:156, aetherdrache:175, sternenwächter:162, nebelgeist:159 };
+  if (expansionDrops[m.type]) drop(expansionDrops[m.type], 1 + Math.floor(rnd() * 2));
   uiDirty = true;
 }
 let spawnT = 0;
@@ -1222,6 +1224,7 @@ function render(alpha) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; fx.width = innerWidth; fx.height = innerHeight; }
   const menu = state === 'menu', k = dayK();
   let sky = mix([0.02, 0.03, 0.09], [0.5, 0.74, 0.96], k), light = 0.3 + 0.7 * k;
+  if (P.isAether) { sky = mix(sky, [0.28, 0.22, 0.58], 0.62); light = Math.min(1.15, light * 1.08); }
   const dusk = Math.abs(sunH()); if (dusk < 0.2) sky = mix(sky, [0.95, 0.55, 0.3], (1 - dusk / 0.2) * 0.5);
   const rdv = menu ? 5 : settings.rd;
   let far = rdv * CS * 0.95 * (menu ? 1 : settings.fog);
