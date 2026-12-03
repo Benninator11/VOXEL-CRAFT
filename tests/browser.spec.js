@@ -396,7 +396,6 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   expect(menuData.items).toBe(45);
   expect(menuData.mobs).toBe(7);
   expect(menuData.expansion).toBe(1);
-  await page.locator('#cheatToggle').click();
   const cheat = await page.evaluate(() => ({ fly: DEV.P.fly, invincible: DEV.P.invincible }));
   expect(cheat.fly).toBe(true);
   expect(cheat.invincible).toBe(true);
