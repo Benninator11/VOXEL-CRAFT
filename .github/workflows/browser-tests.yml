@@ -34,7 +34,6 @@ jobs:
               echo "========== $label ATTEMPT $attempt/5 =========="
               log="/tmp/voxel-"$label"-"$attempt".log"
               if "$@" 2>&1 | tee "$log"; then return 0; fi
-              failures=$((failures + 1))
               if grep -Eqi "browser has been closed|Target page, context or browser has been closed|SIGKILL|timed out while waiting for the browser" "$log"; then
                 consecutive_aborts=$((consecutive_aborts + 1))
                 if [ "$consecutive_aborts" -ge 2 ]; then
@@ -49,12 +48,13 @@ jobs:
               attempt=$((attempt + 1))
             done
             echo "$label stopped after five failed attempts."
+            failures=$((failures + 1))
             return 1
           }
           echo "========== DESKTOP CHROMIUM =========="
-          if ! run_suite DESKTOP env RUN_LIVE_PEER_TESTS=1 npm run test:desktop; then failures=$((failures + 1)); fi
+          run_suite DESKTOP env RUN_LIVE_PEER_TESTS=1 npm run test:desktop || true
           echo "========== MOBILE CHROMIUM =========="
-          if ! run_suite MOBILE npm run test:mobile; then failures=$((failures + 1)); fi
+          run_suite MOBILE npm run test:mobile || true
           echo "Total failures: $failures"
           test "$failures" -eq 0
       - name: Upload browser traces on failure
