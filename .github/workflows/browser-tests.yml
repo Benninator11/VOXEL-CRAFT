@@ -15,22 +15,46 @@ jobs:
           node-version: 22
       - run: npm install --no-save @playwright/test http-server
       - run: npx playwright install --with-deps chromium
-      - name: Two debug rounds and two full Chromium runs
+      - name: Ten debug rounds and retryable desktop/mobile Chromium suites
         shell: bash
         run: |
           set -uo pipefail
           failures=0
-          for round in 1 2; do
+          for round in $(seq 1 10); do
             echo "========== DEBUG ROUND $round =========="
             if ! node tests/debug-check.js --round "$round"; then
               echo "DEBUG ROUND $round FAILED"
               failures=$((failures + 1))
             fi
           done
-          echo "========== FULL DESKTOP CHROMIUM RUN =========="
-          if ! RUN_LIVE_PEER_TESTS=1 npm run test:desktop; then failures=$((failures + 1)); fi
-          echo "========== FULL MOBILE CHROMIUM RUN =========="
-          if ! npm run test:mobile; then failures=$((failures + 1)); fi
+          run_suite() {
+            label="$1"; shift
+            attempt=1; consecutive_aborts=0
+            while [ "$attempt" -le 5 ]; do
+              echo "========== $label ATTEMPT $attempt/5 =========="
+              log="/tmp/voxel-"$label"-"$attempt".log"
+              if "$@" 2>&1 | tee "$log"; then return 0; fi
+              failures=$((failures + 1))
+              if grep -Eqi "browser has been closed|Target page, context or browser has been closed|SIGKILL|timed out while waiting for the browser" "$log"; then
+                consecutive_aborts=$((consecutive_aborts + 1))
+                if [ "$consecutive_aborts" -ge 2 ]; then
+                  echo "Two consecutive browser aborts: reinstall Chromium before retrying."
+                  npx playwright install chromium
+                  attempt=$((attempt + 1))
+                  continue
+                fi
+              else
+                consecutive_aborts=0
+              fi
+              attempt=$((attempt + 1))
+            done
+            echo "$label stopped after five failed attempts."
+            return 1
+          }
+          echo "========== DESKTOP CHROMIUM =========="
+          if ! run_suite DESKTOP env RUN_LIVE_PEER_TESTS=1 npm run test:desktop; then failures=$((failures + 1)); fi
+          echo "========== MOBILE CHROMIUM =========="
+          if ! run_suite MOBILE npm run test:mobile; then failures=$((failures + 1)); fi
           echo "Total failures: $failures"
           test "$failures" -eq 0
       - name: Upload browser traces on failure
