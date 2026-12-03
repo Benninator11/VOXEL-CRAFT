@@ -57,12 +57,18 @@ test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, 
   await expect(page.locator('#touchDive')).toBeVisible();
   await expect(page.locator('#touchAttack')).toBeVisible();
   await page.locator('#touchDive').dispatchEvent('pointerdown', { pointerId: 7, bubbles: true });
-  await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(true);
+  await expect.poll(() => page.evaluate(() => DEV.keys.sneak)).toBe(true);
   await page.locator('#touchDive').dispatchEvent('pointerup', { pointerId: 7, bubbles: true });
   await expect.poll(() => page.evaluate(() => DEV.keys.ShiftLeft)).toBe(false);
+  // Recheck the tablet-landscape geometry that previously stretched the HUD to the bottom.
+  await page.setViewportSize({ width: 1194, height: 834 });
   const bars = await page.locator('#bars').boundingBox();
-  expect(bars.height).toBeLessThanOrEqual(20);
+  expect(bars.height).toBeLessThanOrEqual(15);
   expect(bars.y).toBeLessThan(40);
+  const barCSS = await page.locator('#bars').evaluate(el => ({bottom:getComputedStyle(el).bottom,height:getComputedStyle(el).height}));
+  expect(barCSS.bottom).toBe('auto');
+  expect(barCSS.height).toBe('13px');
+  expect(await page.locator('#dimensionBtn').count()).toBe(0);
   const display = await page.locator('#touchControls').evaluate(el => getComputedStyle(el).display);
   expect(display).toBe('block');
   await page.locator('#touchPause').click();
