@@ -30,7 +30,7 @@
   overworldItems.forEach((v,i)=>addItemDef(131+i,v[0],v[1],v[2]||{}));
   aetherItems.forEach((v,i)=>addItemDef(151+i,v[0],v[1],v[2]||{}));
   const mobDefs = {
-    moosgolem:{n:'Moosgolem',w:1.0,h:1.65,hp:42,spd:1.35,col:[0.24,0.48,0.25],dmg:4,xp:16,kind:'passive'},
+    sonnenfalke:{n:'Sonnenfalke',w:0.85,h:0.9,hp:28,spd:3.0,col:[1,0.72,0.28],xp:18,kind:'passive'},
     wildschwein:{n:'Wildschwein',w:0.9,h:0.9,hp:22,spd:2.8,col:[0.36,0.2,0.14],dmg:3,xp:8,kind:'melee',hostile:true},
     waldgeist:{n:'Waldgeist',w:0.65,h:1.55,hp:26,spd:2.5,col:[0.22,0.72,0.48],dmg:3,xp:14,kind:'melee',hostile:true},
     wolkenrochen:{n:'Wolkenrochen',w:1.4,h:0.65,hp:24,spd:2.1,col:[0.42,0.78,0.95],xp:12,kind:'passive'},
@@ -146,7 +146,7 @@
   }
   function spawnDimensionMobs(dt){
     if(d.state!=='play')return;spawnClock-=dt;if(spawnClock>0)return;spawnClock=7;
-    const types=inAether?['wolkenrochen','aetherdrache','sternenwächter','nebelgeist']:['moosgolem','wildschwein','waldgeist'];
+    const types=inAether?['wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke']:['wildschwein','waldgeist'];
     const current=d.mobs().filter(m=>types.includes(m.type)).length;
     if(current>=5)return;
     const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
