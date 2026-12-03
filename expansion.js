@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const aetherSpawn = { x: 2048.5, y: 73.05, z: 2048.5 };
   const returnStorageKey = () => 'voxel-overworld-return:' + String(d.G.seedStr || d.G.seed || 'default');
-  let returnPoint = null, inAether = false, cheat = false, logoClicks = [], spawnClock = 0, aetherBuiltSeed = null, overworldScheduledSeed = null;
+  let returnPoint = null, inAether = false, cheat = false, cheatPanelOpen = false, logoClicks = [], spawnClock = 0, aetherBuiltSeed = null, overworldScheduledSeed = null;
   const addItemDef = (id, n, c, extra={}) => { d.ITEMS[id] = { n, c, ...extra }; };
   const overworldItems = [
     ['Kupfererz', [0.78,0.42,0.22]], ['Kupferbarren',[0.88,0.52,0.28]], ['Bernstein',[0.95,0.58,0.12]],
@@ -115,8 +115,6 @@
       try{localStorage.removeItem(returnStorageKey());}catch(_){}
       d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');scheduleOverworldStructures(800);
     }
-    $('dimensionBtn').textContent=inAether?'Oberwelt':'Ätherwelt';
-    $('dimensionBtn').classList.toggle('aether',inAether);
     if(window.VoxelCraftMultiplayer&&window.VoxelCraftMultiplayer.role==='host')note('Dimensionswechsel im Mehrspieler: alle Spieler bleiben lokal synchronisiert');
     d.saveGame(false);
   }
@@ -133,8 +131,6 @@
     itemIds.forEach(id=>add(id,'◆ '+d.ITEMS[id].n,'item'));
   }
   function initUI() {
-    const b=document.createElement('button');b.id='dimensionBtn';b.className='dimension-button';b.textContent='Ätherwelt';b.addEventListener('click',toggleDimension);
-    $('hud').appendChild(b);
     const panel=document.createElement('div');panel.id='cheatPanel';panel.className='screen hidden';panel.style.display='none';
     panel.innerHTML='<div class="cheat-box"><h2>GEHEIMMODUS</h2><p>Jeder Block und jedes Item · Fliegen · Unsterblichkeit</p><div class="cheat-actions"><button id="cheatToggle">Cheatmodus: AUS</button><button id="cheatDimension">Dimension wechseln</button><button id="cheatClose">Schließen</button></div><input id="cheatSearch" placeholder="Block oder Item suchen…"><div id="cheatItems"></div></div>';
     document.body.appendChild(panel);
@@ -191,7 +187,6 @@
       d.P.x=p.x;d.P.z=p.z;d.P.y=p.y||d.surfaceY(p.x,p.z)+0.05;
       d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;
       d.ensureAround(d.P.x,d.P.z);
-      $('dimensionBtn').textContent='Ätherwelt';$('dimensionBtn').classList.remove('aether');
       try{localStorage.removeItem(returnStorageKey());}catch(_){}
     };
     document.addEventListener('click',ev=>{
