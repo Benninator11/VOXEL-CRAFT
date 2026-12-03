@@ -150,7 +150,7 @@ const checks = [
     ['desktop browser suite includes WebGL assertions', () => files.browserTests.includes('graphics.shaderLinked')],
     ['mobile browser suite checks the touch HUD', () => files.browserTests.includes("Mobile: touch HUD is visible")],
     ['multiplayer export browser test exists', () => files.browserTests.includes('Multiplayer archive download contains')],
-    ['workflow runs exactly two debug rounds and two Chromium suites', () => files.workflow.includes('for round in $(seq 1 10); do') && files.workflow.includes('while [ "$attempt" -le 5 ]; do') && files.workflow.includes('DEBUG ROUND $round') && files.workflow.includes('test:desktop') && files.workflow.includes('test:mobile')]
+    ['workflow runs exactly two debug rounds and two Chromium suites', () => files.workflow.includes('for round in $(seq 1 10); do') && files.workflow.includes('while [ "$attempt" -le 5 ]; do') && files.workflow.includes('DEBUG ROUND $round') && files.workflow.includes('--project=desktop-chromium') && files.workflow.includes('--project=mobile-chromium')]
   ]
 ];
 const arg = process.argv.indexOf('--round');
