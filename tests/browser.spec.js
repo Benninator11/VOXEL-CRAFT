@@ -403,6 +403,9 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   await page.locator('#cheatClose').click();
   await page.locator('#bNew').click();
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
+  await page.waitForFunction(() => [...DEV.chunks.values()].some(chunk => chunk.mesh), { timeout: 60000 });
+  const webgl = await page.evaluate(() => { const gl = document.getElementById('gl').getContext('webgl'); return !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS) && gl.getError() === 0); });
+  expect(webgl).toBe(true);
   await page.locator('#dimensionBtn').click();
   await expect.poll(() => page.evaluate(() => VoxelCraftExpansion.dimension)).toBe('aether');
   const island = await page.evaluate(() => ({
