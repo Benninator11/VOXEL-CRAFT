@@ -69,7 +69,7 @@
     aetherBuilt=true;
     const cx=128,cz=128;
     for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++)d.genChunk(cx+dx,cz+dz);
-    let already=false;try{already=localStorage.getItem('voxel-aether-built')==='1';}catch(_){}
+    let already=false;try{already=localStorage.getItem('voxel-aether-built:'+String(d.G.seedStr||d.G.seed))==='1';}catch(_){}
     if(already)return;
     // Clear the centre above the normal terrain and make a broad floating island.
     for(let x=-15;x<=15;x++)for(let z=-15;z<=15;z++){
@@ -95,7 +95,7 @@
     for(let y=73;y<=77;y++){d.setBlock(2046,y,2048,19);d.setBlock(2050,y,2048,19);}
     for(let x=2046;x<=2050;x++){d.setBlock(x,73,2048,19);d.setBlock(x,77,2048,19);}
     d.setBlock(2048,75,2048,17);
-    try{localStorage.setItem('voxel-aether-built','1');}catch(_){}
+    try{localStorage.setItem('voxel-aether-built:'+String(d.G.seedStr||d.G.seed),'1');}catch(_){}
   }
   function toggleDimension() {
     if(!inAether){
