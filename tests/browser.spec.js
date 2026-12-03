@@ -418,6 +418,15 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   expect(island.centre).not.toBe(0);
   expect(island.portal).toBe(17);
   expect(island.chunks).toBeGreaterThan(0);
-  await page.locator('#dimensionBtn').click();
+  const overworldSpawn = await page.evaluate(() => ({ ...DEV.P.spawn }));
+  await page.evaluate(() => { DEV.set('dead'); document.getElementById('dead').classList.remove('hidden'); });
+  await page.locator('#bResp').click();
   await expect.poll(() => page.evaluate(() => VoxelCraftExpansion.dimension)).toBe('overworld');
+  const respawn = await page.evaluate(() => ({x:DEV.P.x,z:DEV.P.z,isAether:!!DEV.P.isAether}));
+  expect(respawn.isAether).toBe(false);
+  expect(respawn.x).toBeCloseTo(overworldSpawn.x, 1);
+  expect(respawn.z).toBeCloseTo(overworldSpawn.z, 1);
+  const dimensionBounds = await page.locator('#dimensionBtn').boundingBox();
+  expect(dimensionBounds.x).toBeLessThan(80);
+  expect(dimensionBounds.y).toBeGreaterThan(200);
 });
