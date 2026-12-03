@@ -134,7 +134,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
 @media (orientation:landscape) and (pointer:coarse){
  #movePad{width:112px;height:112px;bottom:14px}
  #touchActions{transform:scale(.82);transform-origin:bottom right;bottom:8px}
- #bars{bottom:48px}
+ #bars{top:max(8px,env(safe-area-inset-top));bottom:auto;height:13px;min-height:13px;max-height:13px;padding:0;background:transparent;border:0}
  #hot .slot{width:34px;height:34px}
 }
 
