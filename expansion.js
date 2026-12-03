@@ -110,7 +110,7 @@
       inAether=false;const p=returnPoint||{x:0.5,y:40,z:0.5};
       d.P.x=p.x;d.P.y=p.y;d.P.z=p.z;d.P.yaw=p.yaw||0;d.P.pitch=p.pitch||0;
       d.P.vx=d.P.vy=d.P.vz=0;d.P.px=d.P.x;d.P.py=d.P.y;d.P.pz=d.P.z;d.P.isAether=false;d.P.spawn=p.spawn;
-      d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');
+      d.ensureAround(d.P.x,d.P.z);note('Zurück in der Oberwelt');scheduleOverworldStructures(800);
     }
     $('dimensionBtn').textContent=inAether?'Oberwelt':'Ätherwelt';
     $('dimensionBtn').classList.toggle('aether',inAether);
