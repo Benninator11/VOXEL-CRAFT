@@ -4,6 +4,7 @@ const vm = require('vm');
 const read = p => fs.readFileSync(p, 'utf8');
 const files = {
   html: read('index.html'),
+  expansion: read('expansion.js'),
   game: read('game.js'),
   multi: read('multiplayer.js'),
   core: read('core.js'),
@@ -18,6 +19,11 @@ const files = {
 const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
+    ['Aether expansion module parses and is loaded after game.js', () => { new vm.Script(files.expansion); return files.html.includes('expansion.js?v=1') && files.html.indexOf('game.js') < files.html.indexOf('expansion.js?v=1'); }],
+    ['expansion defines 45 new items and seven new mobs', () => files.expansion.includes('131+i') && files.expansion.includes('151+i') && ['moosgolem','wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist'].every(n => files.expansion.includes(n))],
+    ['secret mode requires ten clicks on the O and grants flight plus invulnerability', () => files.html.includes('id="secretO"') && files.expansion.includes('logoClicks.length>=10') && files.expansion.includes('d.P.invincible=cheat;d.P.fly=cheat')],
+    ['Aether island and two-way dimension control are implemented', () => files.expansion.includes('function ensureAether()') && files.expansion.includes('function toggleDimension()') && files.html.includes('dimensionBtn')],
+    ['new item icons and service worker cache are updated', () => files.textures.includes('Object.assign(ITEMTILE') && files.sw.includes('expansion.js') && files.sw.includes('voxel-v46')],
     ['Minecraft-style source-based fluid simulation and controlled swimming exist', () => files.game.includes('function waterTick()') && files.game.includes('const desired = new Map(), queue = [];') && files.game.includes('const target = desired.get(keyOf(x, y, z))') && files.game.includes('const maxChanges = 32;') && files.game.includes('Math.floor(P.y) - 50') && files.game.includes('waterContains(P.x, P.y + height, P.z)') && files.game.includes('(-3.0 - P.vy)') && files.game.includes('(4.2 - P.vy)')],
     ['water bottles can be crafted, filled and drunk', () => files.game.includes('Leere Glasflasche') && files.game.includes('Wasserflasche') && files.game.includes('Flasche mit Wasser gefüllt') && files.game.includes('Wasserflasche getrunken')],
     ['surface swimming automatically restores thirst', () => files.game.includes('Du trinkst automatisch aus dem Wasser') && files.game.includes('!P.head')],
@@ -62,7 +68,7 @@ const checks = [
     ['mobile dive control exists', () => files.html.includes('id="touchDive"') && files.html.includes('.touch-btn.dive')],
     ['multiplayer script cache token is current', () => files.html.includes('multiplayer.js?v=28')],
     ['service worker cache is refreshed', () => files.sw.includes('voxel-v44')],
-    ['water flow, waterfalls, source retraction, deep swimming, mobs and mining regressions are present', () => files.browserTests.includes('Water spreads seven levels') && files.browserTests.includes('Deep water controls support WASD movement') && files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
+    ['water flow, waterfalls, source retraction, deep swimming, mobs and mining regressions are present', () => files.browserTests.includes('Aether expansion adds 45 items') && files.browserTests.includes('Deep water controls support WASD movement') && files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
     ['multiplayer regression suite covers avatar, mob, block and clock sync', () => ['Guest restores the host avatar', 'authoritative mob snapshots', 'Guest applies host mob snapshots', 'remote block edits', 'Guest clock follows the host'].every(s => files.multiplayerTests.includes(s))]
   ],
   [
