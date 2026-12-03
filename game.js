@@ -8,6 +8,7 @@ try { Object.assign(settings, JSON.parse(localStorage.getItem('vs_settings') || 
 const saveSettings = () => { try { localStorage.setItem('vs_settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 settings.rd = clamp(Number(settings.rd) || 5, 3, 7);
+if (settings.rd === 4) settings.rd = 5; // Upgrade the previous default view distance.
 const rnd = Math.random;
 
 // ---------- Items ----------
