@@ -380,3 +380,41 @@ test('Water spreads seven levels, falls down and retracts when its source is rem
   expect(result.waterfallBelow).toBe(39);
   expect(result.receded).toBe(true);
 });
+
+
+test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret creative mode', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.DEV && !!window.VoxelCraftExpansion);
+  for (let i = 0; i < 10; i++) await page.locator('#secretO').click();
+  await expect(page.locator('#cheatPanel')).not.toHaveClass(/hidden/);
+  const menuData = await page.evaluate(() => ({
+    items: Object.keys(DEV.ITEMS).filter(id => +id >= 131 && +id <= 175).length,
+    mobs: ['moosgolem','wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist'].filter(id => !!DEV.MOBS[id]).length,
+    dimensionButton: !!document.getElementById('dimensionBtn'),
+    expansion: VoxelCraftExpansion.version
+  }));
+  expect(menuData.items).toBe(45);
+  expect(menuData.mobs).toBe(7);
+  expect(menuData.expansion).toBe(1);
+  await page.locator('#cheatToggle').click();
+  const cheat = await page.evaluate(() => ({ fly: DEV.P.fly, invincible: DEV.P.invincible }));
+  expect(cheat.fly).toBe(true);
+  expect(cheat.invincible).toBe(true);
+  await page.locator('#cheatClose').click();
+  await page.locator('#bNew').click();
+  await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
+  await page.locator('#dimensionBtn').click();
+  await expect.poll(() => page.evaluate(() => VoxelCraftExpansion.dimension)).toBe('aether');
+  const island = await page.evaluate(() => ({
+    y: DEV.P.y,
+    centre: DEV.getB(2048,72,2048,0),
+    portal: DEV.getB(2048,75,2048,0),
+    chunks: DEV.chunks.size
+  }));
+  expect(island.y).toBeGreaterThan(72);
+  expect(island.centre).not.toBe(0);
+  expect(island.portal).toBe(17);
+  expect(island.chunks).toBeGreaterThan(0);
+  await page.locator('#dimensionBtn').click();
+  await expect.poll(() => page.evaluate(() => VoxelCraftExpansion.dimension)).toBe('overworld');
+});
