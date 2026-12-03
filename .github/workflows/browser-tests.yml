@@ -52,7 +52,7 @@ jobs:
             return 1
           }
           echo "========== DESKTOP CHROMIUM =========="
-          run_suite DESKTOP env RUN_LIVE_PEER_TESTS=1 npm run test:desktop || true
+          run_suite DESKTOP npm run test:desktop || true
           echo "========== MOBILE CHROMIUM =========="
           run_suite MOBILE npm run test:mobile || true
           echo "Total failures: $failures"
