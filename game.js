@@ -3,10 +3,11 @@
 const $ = (id) => document.getElementById(id);
 const TEST = location.search.includes('test');
 const TOUCH_DEVICE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0 && window.matchMedia('(pointer:coarse)').matches);
-const settings = { rd: 6, fov: 75, sens: 1, fog: 1, vol: 0.5, cb: false, rm: false, cap: false };
+const settings = { rd: 4, fov: 75, sens: 1, fog: 1, vol: 0.5, cb: false, rm: false, cap: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('vs_settings') || '{}')); } catch (e) { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('vs_settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+settings.rd = clamp(Number(settings.rd) || 4, 3, 6);
 const rnd = Math.random;
 
 // ---------- Items ----------
@@ -459,13 +460,18 @@ function surfaceY(x, z) {
   return CH;
 }
 function findSpawn() {
+  // Prepare only the local start area; never generate distant chunks while searching.
+  ensureAround(0.5, 0.5);
   for (let i = 0; i < 80; i++) {
-    const a = i * 2.4, r = i * 6, x = Math.floor(Math.cos(a) * r) + 0.5, z = Math.floor(Math.sin(a) * r) + 0.5, y = surfaceY(x, z);
-    { const ch0 = getChunk(Math.floor(x) >> 4, Math.floor(z) >> 4), bi = ch0 ? ch0.bm[(Math.floor(z) & 15) * 16 + (Math.floor(x) & 15)] : 3; if (y > SEA + 1 && y < 40 && getB(Math.floor(x), y - 1, Math.floor(z)) === 1 && (bi === 0 || bi === 1)) return { x, z }; }
+    const a = i * 2.4, r = i * 6, x = Math.floor(Math.cos(a) * r) + 0.5, z = Math.floor(Math.sin(a) * r) + 0.5;
+    const ch0 = getChunk(Math.floor(x) >> 4, Math.floor(z) >> 4);
+    if (!ch0) continue;
+    const y = surfaceY(x, z), bi = ch0.bm[(Math.floor(z) & 15) * 16 + (Math.floor(x) & 15)];
+    if (y > SEA + 1 && y < 40 && getB(Math.floor(x), y - 1, Math.floor(z)) === 1 && (bi === 0 || bi === 1)) return { x, z };
   }
   return { x: 0.5, z: 0.5 };
 }
-function ensureAround(x, z) { const cx = Math.floor(x) >> 4, cz = Math.floor(z) >> 4; for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (!getChunk(cx + dx, cz + dz)) genChunk(cx + dx, cz + dz); }
+function ensureAround(x, z) { const cx = Math.floor(x) >> 4, cz = Math.floor(z) >> 4; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!getChunk(cx + dx, cz + dz)) genChunk(cx + dx, cz + dz); }
 
 // ---------- Schaden / Tod ----------
 function damagePlayer(a, cause, force) {
@@ -1702,7 +1708,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=52',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=53',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
