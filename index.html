@@ -38,9 +38,9 @@ input[type=text]::placeholder{color:#888}
 #cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
 #cross:before{left:8px;top:0;width:2px;height:18px}#cross:after{top:8px;left:0;height:2px;width:18px}
-#bars{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));bottom:auto;transform:translateX(-50%);display:flex;gap:clamp(3px,.7vw,8px);padding:4px 6px;background:#0006;border:1px solid #ffffff25;border-radius:4px;max-width:calc(100vw - 150px)}
+#bars{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));bottom:auto;transform:translateX(-50%);display:flex;align-items:stretch;gap:clamp(3px,.7vw,8px);padding:0;background:transparent;border:0;border-radius:0;width:max-content;height:14px;min-height:14px;max-height:14px;overflow:visible;max-width:calc(100vw - 150px)}
 #bars .bar{width:clamp(54px,11vw,150px);flex:1 1 0;min-width:0}
-@media(max-width:760px){#bars{top:max(8px,env(safe-area-inset-top));max-width:calc(100vw - 120px);gap:3px;padding:3px}#bars .bar{width:clamp(48px,16vw,100px);height:13px}#bars .bar span{font-size:9px;line-height:11px}}
+@media(max-width:760px){#bars{top:max(8px,env(safe-area-inset-top));bottom:auto;height:13px;min-height:13px;max-height:13px;max-width:calc(100vw - 120px);gap:3px;padding:0;background:transparent;border:0}#bars .bar{width:clamp(48px,16vw,100px);height:13px;min-height:13px;max-height:13px}#bars .bar span{font-size:9px;line-height:11px}}
 .bar{width:150px;height:14px;background:#000a;border:2px solid #000;position:relative;box-shadow:inset 1px 1px 0 #fff3}.bar i{position:absolute;inset:0;width:50%;display:block;background-image:linear-gradient(rgba(255,255,255,.35),transparent 55%,rgba(0,0,0,.3))}
 .bar span{position:absolute;inset:0;font:700 10px/12px "Courier New",monospace;text-align:center;text-shadow:1px 1px 0 #000}
 #hot{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:0;background:#000c;border:3px solid #111;padding:3px;pointer-events:auto;z-index:10;box-shadow:0 3px 14px #0009}
@@ -111,7 +111,7 @@ body.cb .hp i{background-color:#e69f00!important}body.cb .hu i{background-color:
  #info{font-size:10px;max-width:calc(100vw - 120px);padding:4px 6px}
  #mini{width:88px;height:88px;right:6px;top:6px;border-width:2px}
  #compass{top:100px;right:6px;width:90px;font-size:10px}
- #bars{bottom:62px;gap:3px;max-width:94vw}
+ #bars{top:max(8px,env(safe-area-inset-top));bottom:auto;height:13px;min-height:13px;max-height:13px;padding:0;background:transparent;border:0;gap:3px;max-width:94vw}
  .bar{width:clamp(48px,15vw,92px);height:12px}
  .bar span{font-size:8px;line-height:10px}
  #hot{bottom:max(6px,env(safe-area-inset-bottom));max-width:96vw}
@@ -251,10 +251,7 @@ html,body{touch-action:manipulation}
 canvas#gl,button,.slot{touch-action:manipulation}
 
 /* Aether expansion + secret creative mode */
-.dimension-button{position:absolute;left:16px;top:50%;right:auto;transform:translateY(-50%);z-index:25;pointer-events:auto;padding:12px 18px;border:1px solid #8bc9ff;border-radius:12px;background:linear-gradient(145deg,#345a7aee,#182d45ee);color:#eaf7ff;font-weight:800;box-shadow:0 5px 22px #0008}
-.dimension-button.aether{background:linear-gradient(145deg,#6650a5ee,#30204fee);border-color:#d6baff}
 #cheatPanel{z-index:100;background:transparent;backdrop-filter:none;pointer-events:none;display:none}#cheatPanel.hidden{display:none!important}#cheatPanel:not(.hidden){display:flex}#cheatPanel .cheat-box{pointer-events:auto}.cheat-box{width:min(900px,94vw);max-height:88vh;overflow:auto;background:#182231;border:1px solid #8bb9e7;border-radius:18px;padding:18px;box-shadow:0 18px 70px #000b}.cheat-box h2{color:#a9d8ff;letter-spacing:3px}.cheat-actions{display:flex;gap:8px;flex-wrap:wrap}.cheat-box input{width:100%;margin:12px 0;padding:12px;border-radius:9px;background:#0d1724;color:#fff;border:1px solid #56718c}.cheat-box #cheatItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.cheat-box #cheatItems button{min-width:0;text-align:left;padding:8px;font-size:12px;background:#263a50;border:1px solid #46627e;color:#eef7ff}.cheat-box #cheatItems button[hidden]{display:none}
-@media(max-width:700px){.dimension-button{left:10px;top:50%;right:auto;padding:9px 12px;font-size:12px;transform:translateY(-50%)}}
 </style>
 </head>
 <body>
