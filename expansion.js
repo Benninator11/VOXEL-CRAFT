@@ -139,7 +139,7 @@
   }
   function spawnDimensionMobs(dt){
     if(d.state!=='play')return;spawnClock-=dt;if(spawnClock>0)return;spawnClock=7;
-    const types=inAether?['wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke']:['wildschwein','waldgeist'];
+    const types=inAether?['wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke']:['wildschwein','waldgeist','waldgeist','waldgeist'];
     const current=d.mobs().filter(m=>types.includes(m.type)).length;
     if(current>=5)return;
     const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
