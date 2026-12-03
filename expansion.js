@@ -57,11 +57,10 @@
     else {floor(4,stone);for(let i=0;i<8;i++){const a=i*Math.PI/4;put(Math.round(Math.cos(a)*3),1,Math.round(Math.sin(a)*3),wood);}for(let y=1;y<=7;y++)put(0,y,0,wood);put(0,8,0,17);}
   }
   function ensureOverworldStructures() {
-    d.ensureAround(d.P.x,d.P.z);
     const baseX=Math.floor(d.P.x),baseZ=Math.floor(d.P.z);
     for(let i=0;i<7;i++){
       const ang=i*Math.PI*2/7, x=baseX+Math.round(Math.cos(ang)*34),z=baseZ+Math.round(Math.sin(ang)*34);
-      d.ensureAround(x,z);const y=d.surfaceY(x,z);
+      const ccx=Math.floor(x/16),ccz=Math.floor(z/16);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)d.genChunk(ccx+dx,ccz+dz);const y=d.surfaceY(x,z);
       if(y>4&&y<84&&d.getB(x,y-1,z,0)!==0)buildStructure(x,z,y-1,i);
     }
   }
