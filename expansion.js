@@ -141,7 +141,7 @@
     $('cheatItems').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=+b.dataset.id;if(b.dataset.kind==='block')d.addItem(id,64);else d.addItem(id,64);note('Hinzugefügt: '+(d.BLOCKS[id]?.n||d.ITEMS[id]?.n||'Item'));});
     $('secretO').addEventListener('click',e=>{
       const now=performance.now();logoClicks=logoClicks.filter(t=>now-t<1800);logoClicks.push(now);
-      if(logoClicks.length>=10){logoClicks=[];populateCheats();$('cheatPanel').classList.remove('hidden');note('Geheimmodus freigeschaltet!');}
+      if(logoClicks.length>=10){logoClicks=[];populateCheats();$('cheatPanel').classList.remove('hidden');if(!cheat){cheat=true;d.P.invincible=true;d.P.fly=true;$('cheatToggle').textContent='Cheatmodus: AN';}note('Geheimmodus freigeschaltet · Fliegen & Unsterblichkeit aktiv!');}
     });
   }
   function spawnDimensionMobs(dt){
