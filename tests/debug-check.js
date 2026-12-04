@@ -19,11 +19,11 @@ const files = {
 const checks = [
   [
     ['game.js parses', () => { new vm.Script(files.game); return true; }],
-    ['Aether expansion module parses and is loaded after game.js', () => { new vm.Script(files.expansion); return files.html.includes('expansion.js?v=10') && files.html.indexOf('game.js') < files.html.indexOf('expansion.js?v=10'); }],
+    ['Aether expansion module parses and is loaded after game.js', () => { new vm.Script(files.expansion); return files.html.includes('expansion.js?v=11') && files.html.indexOf('game.js') < files.html.indexOf('expansion.js?v=11'); }],
     ['expansion defines 45 new items and seven new mobs', () => files.expansion.includes('131+i') && files.expansion.includes('151+i') && ['wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke'].every(n => files.expansion.includes(n))],
-    ['secret mode requires ten clicks on the O and grants flight plus invulnerability', () => files.html.includes('id="secretO"') && files.expansion.includes('logoClicks.length>=10') && files.expansion.includes('d.P.invincible=cheat;d.P.fly=cheat')],
+    ['secret mode requires ten clicks on the O and grants flight plus invulnerability', () => files.html.includes('id="secretO"') && files.expansion.includes('logoClicks.length>=10') && files.expansion.includes('d.P.invincible=cheat') && files.expansion.includes('d.P.fly=cheat') && files.expansion.includes('cheatUnlocked=true')],
     ['Aether island and two-way dimension control are implemented', () => files.expansion.includes('function ensureAether()') && files.expansion.includes('function toggleDimension()') && !files.expansion.includes('dimensionBtn') && files.expansion.includes("$('cheatDimension').addEventListener('click',toggleDimension)") && files.expansion.includes('function syncCheatAccess()') && files.expansion.includes('localStorage.setItem(unlockKey,\'1\')') && files.expansion.includes("access.addEventListener('click',showCheatPanel)") && files.expansion.includes('cheatPanelOpen = false') && !files.expansion.includes('d.P.spawn={x:d.P.x,z:d.P.z}') && files.expansion.includes('const restoreOverworld = (useSpawn=false) =>') && files.expansion.includes('waitForLoadedWorld') && files.expansion.includes('restoreOverworld(true)')],
-    ['new item icons and service worker cache are updated', () => files.textures.includes('Object.assign(ITEMTILE') && files.sw.includes('expansion.js') && files.sw.includes('voxel-v53')],
+    ['new item icons and service worker cache are updated', () => files.textures.includes('Object.assign(ITEMTILE') && files.sw.includes('expansion.js') && files.sw.includes('voxel-v55')],
     ['Minecraft-style source-based fluid simulation and controlled swimming exist', () => files.game.includes('function waterTick()') && files.game.includes('const desired = new Map(), queue = [];') && files.game.includes('const target = desired.get(keyOf(x, y, z))') && files.game.includes('const maxChanges = 32;') && files.game.includes('Math.floor(P.y) - 50') && files.game.includes('waterContains(P.x, P.y + height, P.z)') && files.game.includes('(-3.0 - P.vy)') && files.game.includes('(4.2 - P.vy)')],
     ['water bottles can be crafted, filled and drunk', () => files.game.includes('Leere Glasflasche') && files.game.includes('Wasserflasche') && files.game.includes('Flasche mit Wasser gefüllt') && files.game.includes('Wasserflasche getrunken')],
     ['surface swimming automatically restores thirst', () => files.game.includes('Du trinkst automatisch aus dem Wasser') && files.game.includes('!P.head')],
@@ -67,7 +67,7 @@ const checks = [
     ['script IDs loaded once', () => ['textures.js','core.js','game.js','multiplayer.js'].every(x => files.html.includes(x))],
     ['mobile dive control exists', () => files.html.includes('id="touchDive"') && files.html.includes('.touch-btn.dive')],
     ['multiplayer script cache token is current', () => files.html.includes('multiplayer.js?v=28')],
-    ['service worker cache is refreshed', () => files.sw.includes('voxel-v53')],
+    ['service worker cache is refreshed', () => files.sw.includes('voxel-v55')],
     ['water flow, waterfalls, source retraction, deep swimming, mobs and mining regressions are present', () => files.browserTests.includes('Aether expansion adds 45 items') && files.browserTests.includes('const overworldSpawn =') && files.browserTests.includes("expect(await page.locator('#dimensionBtn').count()).toBe(0)") && files.browserTests.includes('bars.height') && files.browserTests.includes("expect(barCSS.bottom).toBe('auto')") && files.browserTests.includes("expect(await page.locator('#dimensionBtn').count()).toBe(0)") && files.browserTests.includes('Deep water controls support WASD movement') && files.browserTests.includes('Water bottles fill from lakes') && files.browserTests.includes('Any tool can mine and drop blocks') && files.browserTests.includes('Mobs gain buoyancy and swim')],
     ['multiplayer regression suite covers avatar, mob, block and clock sync', () => ['Guest restores the host avatar', 'authoritative mob snapshots', 'Guest applies host mob snapshots', 'remote block edits', 'Guest clock follows the host'].every(s => files.multiplayerTests.includes(s))]
   ],
@@ -83,7 +83,7 @@ const checks = [
     ['touch HUD places pause below status and jump on right edge', () => files.html.includes('id="touchControls"') && files.html.indexOf('id="touchPause"') < files.html.indexOf('id="touchActions"') && files.html.includes('top:max(78px,calc(env(safe-area-inset-top) + 72px))') && files.html.includes('.touch-btn.jump{right:0!important;bottom:204px!important') && files.html.includes('.touch-btn.map{right:78px!important') && files.html.includes('left:calc(50% + 250px)')],
     ['touch controls use enlarged 72px action buttons', () => files.html.includes('width:72px!important;height:72px!important') && files.html.includes('width:76px!important;height:76px!important')],
     ['multiplayer script URL is cache-busted', () => files.html.includes('multiplayer.js?v=28')],
-    ['service worker cache is v29', () => files.sw.includes('voxel-v53')],
+    ['service worker cache is v29', () => files.sw.includes('voxel-v55')],
     ['PeerJS primary CDN version is fixed', () => files.html.includes('peerjs@1.5.5')],
     ['legacy code range is accepted', () => files.multi.includes('code.length < 6 || code.length > 8')],
     ['legacy six-character test exists', () => files.multiplayerTests.includes('Legacy six-character room code remains joinable')]
