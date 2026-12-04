@@ -252,6 +252,18 @@ canvas#gl,button,.slot{touch-action:manipulation}
 
 /* Aether expansion + secret creative mode */
 #cheatPanel{z-index:100;background:transparent;backdrop-filter:none;pointer-events:none;display:none}#cheatPanel.hidden{display:none!important}#cheatPanel:not(.hidden){display:flex}#cheatPanel .cheat-box{pointer-events:auto}.cheat-box{width:min(900px,94vw);max-height:88vh;overflow:auto;background:#182231;border:1px solid #8bb9e7;border-radius:18px;padding:18px;box-shadow:0 18px 70px #000b}.cheat-box h2{color:#a9d8ff;letter-spacing:3px}.cheat-actions{display:flex;gap:8px;flex-wrap:wrap}.cheat-box input{width:100%;margin:12px 0;padding:12px;border-radius:9px;background:#0d1724;color:#fff;border:1px solid #56718c}.cheat-box #cheatItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}.cheat-box #cheatItems button{min-width:0;text-align:left;padding:8px;font-size:12px;background:#263a50;border:1px solid #46627e;color:#eef7ff}.cheat-box #cheatItems button[hidden]{display:none}
+
+/* Secret menu v2: persistent in-game access after unlock. */
+#cheatAccessButton{position:fixed;z-index:90;right:18px;top:82px;padding:12px 17px;border:1px solid #9ed5ff;border-radius:999px;background:linear-gradient(135deg,#203f60,#14263a);color:#eaf7ff;font-weight:900;letter-spacing:1px;box-shadow:0 5px 22px #0008;cursor:pointer}
+#cheatAccessButton[hidden]{display:none!important}
+#cheatPanel{z-index:120;background:#07111dcc;backdrop-filter:blur(8px);pointer-events:auto;align-items:center;justify-content:center;padding:12px}
+#cheatPanel .cheat-box{width:min(920px,96vw);max-height:min(88vh,820px);overflow:hidden;display:flex;flex-direction:column;gap:12px;background:linear-gradient(145deg,#1b2d42,#101b2a);border:1px solid #80b8e8;border-radius:20px;padding:clamp(12px,2.4vw,24px);box-shadow:0 22px 80px #000c;color:#eef7ff}
+.cheat-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.cheat-kicker{font-size:10px;letter-spacing:2px;color:#8ebfe9}.cheat-box h2{margin:4px 0;color:#d4edff;letter-spacing:2px;font-size:clamp(20px,3vw,30px)}.cheat-head p{margin:0;color:#a9bfd3;font-size:13px}.cheat-close{width:40px;height:40px;border-radius:12px;background:#30465d;color:white;font-size:20px}
+.cheat-status{display:flex;justify-content:space-between;gap:10px;color:#b9d8f3;font-size:12px;padding:8px 10px;background:#0c1928;border-radius:10px}
+.cheat-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cheat-actions button,.cheat-filters button,.cheat-foot button{padding:10px 13px;border:1px solid #52789b;border-radius:10px;background:#29445f;color:#f2f8ff;font-weight:700}.cheat-actions #cheatToggle[aria-pressed=true]{background:#24644d;border-color:#72d7a4}.cheat-amount{display:flex;align-items:center;gap:8px;color:#b9d8f3;font-size:12px}.cheat-amount select{padding:9px;border-radius:9px;background:#0d1927;color:white;border:1px solid #52789b}
+.cheat-tools{display:flex;flex-direction:column;gap:8px}.cheat-box input{width:100%;margin:0;padding:12px;border-radius:10px;background:#0c1724;color:#fff;border:1px solid #486784}.cheat-filters{display:flex;gap:6px;flex-wrap:wrap}.cheat-filters button.active{background:#75b9f1;color:#10243a;border-color:#b9e0ff}.cheat-box #cheatItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,42vw),1fr));gap:7px;overflow:auto;overscroll-behavior:contain;padding:2px;min-height:120px}.cheat-box #cheatItems button{min-width:0;text-align:left;padding:10px;font-size:12px;background:#243b52;border:1px solid #3d5d7c;color:#eef7ff;border-radius:9px}.cheat-box #cheatItems button:active{background:#38658b}.cheat-box #cheatItems button[hidden]{display:none}.cheat-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#91aac0;font-size:11px}
+@media(max-width:700px){#cheatAccessButton{top:76px;right:10px;padding:10px 12px;font-size:11px}.cheat-box{max-height:92vh!important}.cheat-actions button{flex:1}.cheat-foot span{max-width:60%}}
+
 </style>
 </head>
 <body>
@@ -318,7 +330,7 @@ canvas#gl,button,.slot{touch-action:manipulation}
 <script src="textures.js"></script>
 <script src="core.js"></script>
 <script src="game.js"></script>
-<script src="expansion.js?v=10"></script>
+<script src="expansion.js?v=11"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'"></script>
 <script src="multiplayer.js?v=28"></script>
 </body>
