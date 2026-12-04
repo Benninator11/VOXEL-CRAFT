@@ -111,31 +111,99 @@
     if(window.VoxelCraftMultiplayer&&window.VoxelCraftMultiplayer.role==='host')note('Dimensionswechsel im Mehrspieler: alle Spieler bleiben lokal synchronisiert');
     d.saveGame(false);
   }
-  function openCheat() {
-    cheat=!cheat;d.P.invincible=cheat;d.P.fly=cheat;cheatPanelOpen=cheat;
-    $('cheatPanel').classList.toggle('hidden',!cheatPanelOpen);
-    $('cheatToggle').textContent=cheat?'Cheatmodus: AN':'Cheatmodus: AUS';
-    note(cheat?'Geheimmodus aktiviert · Fliegen & Unsterblichkeit':'Geheimmodus deaktiviert');
+  const unlockKey='voxel-cheats-unlocked-v1';
+  let cheatUnlocked=false, activeFilter='all';
+  function showCheatPanel(){
+    if(!cheatUnlocked)return;
+    populateCheats();
+    cheatPanelOpen=true;
+    $('cheatPanel').style.display='flex';
+    $('cheatPanel').classList.remove('hidden');
+    $('cheatSearch').focus({preventScroll:true});
   }
-  function populateCheats() {
+  function hideCheatPanel(){
+    cheatPanelOpen=false;
+    $('cheatPanel').classList.add('hidden');
+    $('cheatPanel').style.display='none';
+  }
+  function setCheatActive(){
+    cheat=!cheat;
+    d.P.invincible=cheat;
+    d.P.fly=cheat;
+    $('cheatToggle').textContent=cheat?'Kreativmodus: AN':'Kreativmodus: AUS';
+    $('cheatToggle').setAttribute('aria-pressed',String(cheat));
+    $('cheatStatus').textContent=cheat?'Flug und Unsterblichkeit sind aktiv':'Überleben: normal';
+    note(cheat?'Kreativmodus aktiviert · Fliegen & Unsterblichkeit':'Kreativmodus deaktiviert');
+  }
+  function populateCheats(){
     const root=$('cheatItems');root.innerHTML='';
-    const add=(id,label,kind)=>{const b=document.createElement('button');b.textContent=label;b.dataset.id=id;b.dataset.kind=kind;root.appendChild(b);};
+    const add=(id,label,kind)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.dataset.id=id;b.dataset.kind=kind;b.className='cheat-item';
+      root.appendChild(b);
+    };
     blocks.forEach(id=>add(id,'▦ '+(d.BLOCKS[id]?.n||'Block '+id),'block'));
-    itemIds.forEach(id=>add(id,'◆ '+d.ITEMS[id].n,'item'));
+    Object.keys(d.ITEMS).map(Number).filter(id=>id>=100).sort((a,b)=>a-b).forEach(id=>add(id,'◆ '+(d.ITEMS[id]?.n||'Item '+id),'item'));
+    applyCheatFilter();
   }
-  function initUI() {
+  function applyCheatFilter(){
+    const q=$('cheatSearch').value.trim().toLocaleLowerCase('de');
+    for(const b of $('cheatItems').children){
+      const typeOk=activeFilter==='all'||b.dataset.kind===activeFilter;
+      b.hidden=!typeOk||!b.textContent.toLocaleLowerCase('de').includes(q);
+    }
+    $('cheatCount').textContent=[...$('cheatItems').children].filter(b=>!b.hidden).length+' Treffer';
+  }
+  function initUI(){
+    const access=document.createElement('button');
+    access.id='cheatAccessButton';access.type='button';access.textContent='✦ CHEATS';
+    access.setAttribute('aria-label','Geheimmenü öffnen');
+    document.body.appendChild(access);
+    access.addEventListener('click',showCheatPanel);
     const panel=document.createElement('div');panel.id='cheatPanel';panel.className='screen hidden';panel.style.display='none';
-    panel.innerHTML='<div class="cheat-box"><h2>GEHEIMMODUS</h2><p>Jeder Block und jedes Item · Fliegen · Unsterblichkeit</p><div class="cheat-actions"><button id="cheatToggle">Cheatmodus: AUS</button><button id="cheatDimension">Dimension wechseln</button><button id="cheatClose">Schließen</button></div><input id="cheatSearch" placeholder="Block oder Item suchen…"><div id="cheatItems"></div></div>';
+    panel.innerHTML='<div class="cheat-box" role="dialog" aria-modal="true" aria-labelledby="cheatTitle"><div class="cheat-head"><div><span class="cheat-kicker">VOXEL CRAFT · SANDBOX</span><h2 id="cheatTitle">GEHEIMMENÜ</h2><p>Blöcke und Items direkt ins Inventar legen.</p></div><button id="cheatClose" class="cheat-close" aria-label="Schließen">✕</button></div><div class="cheat-status"><span id="cheatStatus">Überleben: normal</span><span id="cheatCount">0 Treffer</span></div><div class="cheat-actions"><button id="cheatToggle" aria-pressed="false">Kreativmodus: AUS</button><button id="cheatDimension">Dimension wechseln</button><label class="cheat-amount">Anzahl <select id="cheatAmount"><option>1</option><option>16</option><option selected>64</option></select></label></div><div class="cheat-tools"><input id="cheatSearch" type="search" placeholder="Blöcke oder Items suchen…" autocomplete="off"><div class="cheat-filters"><button type="button" data-filter="all" class="active">Alles</button><button type="button" data-filter="block">Blöcke</button><button type="button" data-filter="item">Items</button></div></div><div id="cheatItems" aria-live="polite"></div><div class="cheat-foot"><span>Tippe auf einen Eintrag, um ihn zu erhalten.</span><button id="cheatDone">Fertig</button></div></div>';
     document.body.appendChild(panel);
-    $('cheatToggle').addEventListener('click',openCheat);
+    $('cheatToggle').addEventListener('click',setCheatActive);
     $('cheatDimension').addEventListener('click',toggleDimension);
-    $('cheatClose').addEventListener('click',()=>{cheatPanelOpen=false;$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';});
-    $('cheatSearch').addEventListener('input',e=>{const q=e.target.value.toLowerCase();for(const b of $('cheatItems').children)b.hidden=!b.textContent.toLowerCase().includes(q);});
-    $('cheatItems').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=+b.dataset.id;if(b.dataset.kind==='block')d.addItem(id,64);else d.addItem(id,64);note('Hinzugefügt: '+(d.BLOCKS[id]?.n||d.ITEMS[id]?.n||'Item'));});
-    $('secretO').addEventListener('click',e=>{
-      const now=performance.now();logoClicks=logoClicks.filter(t=>now-t<1800);logoClicks.push(now);
-      if(logoClicks.length>=10){logoClicks=[];populateCheats();cheatPanelOpen=true;$('cheatPanel').style.display='flex';$('cheatPanel').classList.remove('hidden');if(!cheat){cheat=true;d.P.invincible=true;d.P.fly=true;$('cheatToggle').textContent='Cheatmodus: AN';}note('Geheimmodus freigeschaltet · Fliegen & Unsterblichkeit aktiv!');}
+    $('cheatClose').addEventListener('click',hideCheatPanel);
+    $('cheatDone').addEventListener('click',hideCheatPanel);
+    $('cheatSearch').addEventListener('input',applyCheatFilter);
+    panel.addEventListener('click',ev=>{if(ev.target===panel)hideCheatPanel();});
+    panel.querySelectorAll('[data-filter]').forEach(btn=>btn.addEventListener('click',()=>{
+      activeFilter=btn.dataset.filter;
+      panel.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===btn));
+      applyCheatFilter();
+    }));
+    $('cheatItems').addEventListener('click',ev=>{
+      const btn=ev.target.closest('button[data-id]');if(!btn)return;
+      const id=+btn.dataset.id,amount=+$('cheatAmount').value||64;
+      d.addItem(id,amount);
+      note('Hinzugefügt: '+(d.BLOCKS[id]?.n||d.ITEMS[id]?.n||'Item')+' × '+amount);
     });
+    try{cheatUnlocked=localStorage.getItem(unlockKey)==='1';}catch(_){}
+    access.hidden=!cheatUnlocked;
+    $('secretO').addEventListener('click',()=>{
+      const now=performance.now();logoClicks=logoClicks.filter(t=>now-t<1800);logoClicks.push(now);
+      if(logoClicks.length>=10){
+        logoClicks=[];cheatUnlocked=true;
+        try{localStorage.setItem(unlockKey,'1');}catch(_){}
+        access.hidden=false;
+        if(!cheat){cheat=true;d.P.invincible=true;d.P.fly=true;}
+        $('cheatToggle').textContent='Kreativmodus: AN';
+        $('cheatToggle').setAttribute('aria-pressed','true');
+        $('cheatStatus').textContent='Flug und Unsterblichkeit sind aktiv';
+        showCheatPanel();
+        note('Geheimmenü freigeschaltet · jetzt auch im Spiel erreichbar!');
+      }
+    });
+    document.addEventListener('keydown',ev=>{
+      if(ev.code==='Escape'&&cheatPanelOpen)hideCheatPanel();
+      if(ev.code==='KeyK'&&cheatUnlocked&&d.state==='play')showCheatPanel();
+    });
+  }
+  function syncCheatAccess(){
+    const btn=$('cheatAccessButton');if(!btn)return;
+    btn.hidden=!cheatUnlocked||d.state!=='play';
   }
   function spawnDimensionMobs(dt){
     if(d.state!=='play')return;spawnClock-=dt;if(spawnClock>0)return;spawnClock=7;
@@ -147,11 +215,11 @@
     if(y>2&&y<90)d.spawnMob(types[Math.floor(Math.random()*types.length)],x,y+0.1,z);
   }
   function expansionTick(){
-    if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}if(!cheatPanelOpen&&$('cheatPanel')&&!$('cheatPanel').classList.contains('hidden')){$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';}
+    if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}syncCheatAccess();
   }
   function boot(){
     initUI();
-    setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}},7000);
+    setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}else syncCheatAccess();},500);
     $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;$('cheatPanel').classList.add('hidden');try{localStorage.removeItem(returnStorageKey());}catch(_){}});
     $('bCont').addEventListener('click',()=>{
       cheatPanelOpen=false;$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';undefined
@@ -185,5 +253,5 @@
     }catch(_){}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
-  window.VoxelCraftExpansion={toggleDimension,openCheat,ensureAether,version:1,get dimension(){return inAether?'aether':'overworld';},get cheat(){return cheat;}};
+  window.VoxelCraftExpansion={toggleDimension,openCheat:showCheatPanel,closeCheat:hideCheatPanel,ensureAether,version:2,get dimension(){return inAether?'aether':'overworld';},get cheat(){return cheat;}};
 })();
