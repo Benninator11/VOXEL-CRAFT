@@ -401,17 +401,28 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
     items: Object.keys(DEV.ITEMS).filter(id => +id >= 131 && +id <= 175).length,
     mobs: ['wildschwein','waldgeist','wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke'].filter(id => !!DEV.MOBS[id]).length,
     dimensionButton: !!document.getElementById('dimensionBtn'),
-    expansion: VoxelCraftExpansion.version
+    expansion: VoxelCraftExpansion.version, cheatButton: !!document.getElementById('cheatAccessButton')
   }));
   expect(menuData.items).toBe(45);
   expect(menuData.mobs).toBe(7);
-  expect(menuData.expansion).toBe(1);
+  expect(menuData.expansion).toBe(2);
+  expect(menuData.cheatButton).toBe(true);
   expect(menuData.dimensionButton).toBe(false);
   const cheat = await page.evaluate(() => ({ fly: DEV.P.fly, invincible: DEV.P.invincible }));
   expect(cheat.fly).toBe(true);
   expect(cheat.invincible).toBe(true);
   await page.locator('#cheatClose').click();
+  await expect(page.locator('#cheatAccessButton')).toBeHidden();
   await page.locator('#bNew').click();
+  await expect(page.locator('#cheatAccessButton')).toBeVisible({ timeout: 60000 });
+  await page.locator('#cheatAccessButton').click();
+  await expect(page.locator('#cheatPanel')).not.toHaveClass(/hidden/);
+  await page.locator('[data-filter="item"]').click();
+  await page.locator('#cheatSearch').fill('Ätherstaub');
+  await expect(page.locator('#cheatItems button:visible')).toHaveCount(1);
+  await page.locator('#cheatSearch').fill('');
+  await page.locator('#cheatDone').click();
+  await expect(page.locator('#cheatPanel')).toHaveClass(/hidden/);
   await expect(page.locator('#hud')).not.toHaveClass(/hidden/, { timeout: 60000 });
   await page.waitForFunction(() => [...DEV.chunks.values()].some(chunk => chunk.mesh), { timeout: 60000 });
   const webgl = await page.evaluate(() => { const gl = document.getElementById('gl').getContext('webgl'); return !!(gl && gl.getParameter(gl.CURRENT_PROGRAM) && gl.getProgramParameter(gl.getParameter(gl.CURRENT_PROGRAM), gl.LINK_STATUS) && gl.getError() === 0); });
