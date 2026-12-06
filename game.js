@@ -661,13 +661,13 @@ function updateMobs(dt) {
 }
 
 // ---------- Welt-Interaktion ----------
-const TOOL_GROUPS = { axe: [6, 8, 14, 25, 31], shovel: [2, 4, 18, 20, 21, 22, 29, 30], pick: [3, 9, 10, 11, 15, 17, 19] };
+const TOOL_GROUPS = { axe: [6, 8, 14, 25, 31], shovel: [2, 4, 18, 20, 21, 22, 29, 30], pick: [3, 9, 10, 11, 15, 17, 19, 40, 41] };
 function requiredTool(b) { return Object.keys(TOOL_GROUPS).find((kind) => TOOL_GROUPS[kind].includes(b)) || null; }
 function toolMatchesBlock(b) {
   const kind = requiredTool(b), s = kind && heldTool(kind);
   if (!s) return false;
   // Eisenerz lässt sich mit einer Holzspitzhacke nur langsam abbauen.
-  return b !== 10 || (ITEMS[s.id].r || 0) >= 1;
+  return b === 41 ? (ITEMS[s.id].r || 0) >= 2 : (b === 10 || b === 40) ? (ITEMS[s.id].r || 0) >= 1 : true;
 }
 function toolMult(b) {
   const kind = requiredTool(b), s = kind && heldTool(kind);
@@ -684,7 +684,7 @@ function useTool(kind) {
 function breakBlock(h) {
   const b = h.b, def = BLOCKS[b], pick = heldTool('pick');
   let drop = b, n = 1;
-  if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = 100; else if (b === 10) drop = 10;
+  if (b === 1) drop = 2; else if (b === 3) drop = 11; else if (b === 9) drop = 100; else if (b === 10) drop = 10; else if (b === 40) drop = 131; else if (b === 41) drop = 176;
   // Blätter können zusätzlich einen Apfel liefern; andernfalls droppen sie selbst.
   else if (b === 7 && rnd() < 0.12 + 0.08 * G.sk.luck) drop = 102; else if (b === 30) drop = 2;
   if ((b === 9 || b === 10) && pick && toolMatchesBlock(b) && rnd() < 0.1 * G.sk.luck) n = 2;
@@ -1440,6 +1440,7 @@ function renderInv() {
   $('invL').innerHTML = h;
   const q = $('rs').value.toLowerCase(); let cat = '', rh = '';
   for (const r of RECIPES) {
+    if (r.hidden) continue;
     if (q && !(r.n.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q))) continue;
     if (r.cat !== cat) { cat = r.cat; rh += '<div style="opacity:.6;margin-top:4px">' + cat + '</div>'; }
     const ok = canCraft(r), st = r.st ? (r.st === BENCH ? ' [Werkbank]' : ' [Ofen]') : '';
@@ -1709,7 +1710,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=54',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=56',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
