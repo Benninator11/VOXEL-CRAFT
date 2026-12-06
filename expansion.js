@@ -30,6 +30,14 @@
   ];
   overworldItems.forEach((v,i)=>addItemDef(131+i,v[0],v[1],v[2]||{}));
   aetherItems.forEach((v,i)=>addItemDef(151+i,v[0],v[1],v[2]||{}));
+  addItemDef(176,'Golderz',[0.88,0.68,0.18]);
+  addItemDef(177,'Goldbarren',[1,0.78,0.18]);
+  addItemDef(178,'RAM-Stick',[0.22,0.72,0.62]);
+  d.RECIPES.push(
+    {n:'Kupferbarren',cat:'Schmelzen',out:[132,1],in:[[131,1],[100,1]],st:15},
+    {n:'Goldbarren',cat:'Schmelzen',out:[177,1],in:[[176,1],[100,1]],st:15},
+    {n:'',cat:'',out:[178,1],in:[[132,1],[106,1],[177,1],[11,1]],pattern:[[132,106],[177,11]],st:14,hidden:true}
+  );
   const mobDefs = {
     sonnenfalke:{n:'Sonnenfalke',w:0.85,h:0.9,hp:28,spd:3.0,col:[1,0.72,0.28],xp:18,kind:'passive'},
     wildschwein:{n:'Wildschwein',w:0.9,h:0.9,hp:22,spd:2.8,col:[0.36,0.2,0.14],dmg:3,xp:8,kind:'melee',hostile:true},
