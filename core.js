@@ -44,6 +44,8 @@ const BLOCKS = [
   { n: 'Fließwasser 6', c: [0.2, 0.4, 0.85], h: 99 },
   { n: 'Fließwasser 7', c: [0.2, 0.4, 0.85], h: 99 },
   { n: 'Fallendes Wasser', c: [0.2, 0.4, 0.85], h: 99 },
+  { n: 'Kupfererz', c: [0.62, 0.38, 0.24], h: 3.0 },
+  { n: 'Golderz', c: [0.88, 0.68, 0.18], h: 3.5 },
 ];
 const PLANT = (b) => b >= 26 && b <= 28;
 const WATER = (b) => b === 5 || (b >= 32 && b <= 39);
@@ -198,6 +200,7 @@ function genChunk(cx, cz) {
       else if (depth === 0) id = top;
       else if (depth <= sd) id = biome === 8 ? [21, 29, 20, 21, 20, 29][y % 6] : sub;
       else if (y > 4) { const o = hash3(wx, y, wz, 777); if (o < 0.012 && y < 50) id = 9; else if (o > 0.994 && y < 32) id = 10; else if (o < 0.02 && y < 36) id = hash3(wx, y, wz, 778) < 0.5 ? 22 : 3; }
+      if (id === 3 && y > 5 && y < 46) { const ore = hash3(wx, y, wz, 2201); if (ore < 0.010) id = 40; else if (ore > 0.997 && y < 30) id = 41; }
       if (id === 3 && y > 4 && y < h - 2 && Math.abs(noise3(wx * 0.038, y * 0.052, wz * 0.038, 41) - 0.5) < 0.015) id = 0;
       b[idx(x, y, z)] = id;
     }
