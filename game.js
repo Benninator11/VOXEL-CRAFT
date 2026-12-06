@@ -517,7 +517,7 @@ function explode(x, y, z, r) {
     if (b === 0 || by < 1) continue;
     if (b === 13) { fuses.push({ x: bx, y: by, z: bz, t: 0.4 + rnd() * 0.5 }); }
     else if (b === 31) { dropChestContents(bx, by, bz); if (rnd() < 0.9) spawnItem(bx + 0.5, by + 0.5, bz + 0.5, 31, 1, 0, 0); }
-    else if (!WATER(b) && rnd() < 0.9 && rnd() < 0.15 && b < 100) spawnItem(bx + 0.5, by + 0.5, bz + 0.5, b === 1 ? 2 : b === 3 ? 11 : b, 1, 0, 0);
+    else if (!WATER(b) && rnd() < 0.9 && rnd() < 0.15 && b < 100) spawnItem(bx + 0.5, by + 0.5, bz + 0.5, b === 1 ? 2 : b === 3 ? 11 : b === 40 ? 131 : b === 41 ? 176 : b, 1, 0, 0);
     setBlock(bx, by, bz, 0);
   }
   burst(x, y, z, [0.9, 0.5, 0.1], 40);
