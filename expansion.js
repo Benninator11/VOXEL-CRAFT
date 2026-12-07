@@ -227,10 +227,11 @@
     const ghosts=nearby.filter(m=>m.type===ghostType);
     for(const extra of ghosts.slice(1)) { const i=all.indexOf(extra); if(i>=0)all.splice(i,1); }
     const current=nearby.filter(m=>types.includes(m.type)).length;
-    if(current>=3||ghosts.length>=1&&Math.random()<0.8)return;
+    if(current>=3)return;
+    const candidates=ghosts.length?types.filter(type=>type!==ghostType):types;
     const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
     const y=inAether?73:d.surfaceY(x,z);
-    if(y>2&&y<90)d.spawnMob(types[Math.floor(Math.random()*types.length)],x,y+0.1,z);
+    if(y>2&&y<90)d.spawnMob(candidates[Math.floor(Math.random()*candidates.length)],x,y+0.1,z);
   }
   function expansionTick(){
     if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}syncCheatAccess();
