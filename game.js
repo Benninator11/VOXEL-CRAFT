@@ -1553,6 +1553,21 @@ document.addEventListener('pointerlockchange', () => { if (document.pointerLockE
 addEventListener('blur', () => { if (state === 'play' && !TEST) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); } });
 addEventListener('beforeunload', () => { saveGame(); });
+// Capture movement keys before UI handlers; normalize physical keyboard codes.
+const movementCodes = { KeyW:'forward', KeyS:'back', KeyA:'left', KeyD:'right', Space:'jump', ShiftLeft:'sneak', ShiftRight:'sneak', ControlLeft:'sprint', ControlRight:'sprint' };
+addEventListener('keydown', (e) => {
+  if (state !== 'play' || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+  const action = movementCodes[e.code];
+  if (action) keys[action] = true;
+}, true);
+addEventListener('keyup', (e) => {
+  const action = movementCodes[e.code];
+  if (action) keys[action] = false;
+}, true);
+addEventListener('blur', () => {
+  for (const action of ['forward','back','left','right','jump','sneak','sprint']) keys[action] = false;
+  touchAxisX = touchAxisY = 0;
+});
 addEventListener('keydown', (e) => {
   if (['INPUT'].includes(e.target.tagName) && e.target.type === 'text') return;
   if (e.code === 'F3') { e.preventDefault(); $('dbg').classList.toggle('hidden'); return; }
@@ -1601,7 +1616,7 @@ if (TOUCH_DEVICE) {
   let moveId = null, lookId = null, moveRect = null, lookX = 0, lookY = 0, moveX = 0, moveY = 0, sprintToggle = false;
   const resetMove = () => {
     moveId = null; moveX = moveY = 0; touchAxisX = touchAxisY = 0;
-    for (const k of ['KeyW','KeyA','KeyS','KeyD']) keys[k] = false;
+    for (const k of ['forward','back','left','right']) keys[k] = false;
     stick.style.transform = 'translate(0px,0px)';
   };
   const applyMove = (x,y) => {
@@ -1710,7 +1725,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=56',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=57',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
