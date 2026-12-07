@@ -1593,7 +1593,7 @@ addEventListener('wheel', (e) => { if (state !== 'play') return; hot = (hot + (e
 // ---------- Touch-Steuerung ----------
 if (TOUCH_DEVICE) {
   document.documentElement.classList.add('touch-device');
-  const pad = $('movePad'), stick = $('moveStick'), look = $('lookPad');
+  const look = $('lookPad');
   const inventoryButton = $('touchInv'), hotbarElement = $('hot');
   const positionTouchInventory = () => {
     if (!inventoryButton || !hotbarElement) return;
