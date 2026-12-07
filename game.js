@@ -1629,30 +1629,33 @@ if (TOUCH_DEVICE) {
     const strengthScale=magnitude>0?strength/magnitude:0;
     touchAxisX=moveX*strengthScale; touchAxisY=-moveY*strengthScale;
   };
-  pad.addEventListener('pointerdown',e=>{if(state!=='play')return;e.preventDefault();moveId=e.pointerId;pad.setPointerCapture(moveId);const r=pad.getBoundingClientRect();moveRect={cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*0.34};applyMove(e.clientX,e.clientY);});
-  pad.addEventListener('pointermove',e=>{if(e.pointerId===moveId){e.preventDefault();if(state==='play')applyMove(e.clientX,e.clientY);else resetMove();}});
-  const stopMove=e=>{if(e.pointerId===moveId)resetMove();};
-  pad.addEventListener('pointerup',stopMove);pad.addEventListener('pointercancel',stopMove);pad.addEventListener('lostpointercapture',resetMove);
-  // Fallback fuer Browser/Tablets ohne Pointer Events.
-  if (!window.PointerEvent) {
-    let touchMoveId = null;
-    const findMoveTouch = e => Array.from(e.changedTouches || []).find(t => t.identifier === touchMoveId);
-    pad.addEventListener('touchstart', e => {
-      if (state !== 'play' || touchMoveId !== null) return;
-      const t = e.changedTouches[0]; if (!t) return;
-      e.preventDefault(); touchMoveId = t.identifier;
+  // Touchscreens use native Touch Events for the movement pad. Pointer Events are
+  // kept for mouse/pen only; some tablet browsers deliver pointer capture unreliably.
+  pad.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||state!=='play')return;e.preventDefault();moveId=e.pointerId;try{pad.setPointerCapture(moveId);}catch(_){}const r=pad.getBoundingClientRect();moveRect={cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*0.34};applyMove(e.clientX,e.clientY);});
+  pad.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&e.pointerId===moveId){e.preventDefault();if(state==='play')applyMove(e.clientX,e.clientY);else resetMove();}});
+  const stopMove=e=>{if(e.pointerType!=='touch'&&e.pointerId===moveId)resetMove();};
+  pad.addEventListener('pointerup',stopMove);pad.addEventListener('pointercancel',stopMove);pad.addEventListener('lostpointercapture',e=>{if(e.pointerId===moveId)resetMove();});
+  let touchMoveId = null;
+  const findMoveTouch = e => Array.from(e.changedTouches || []).find(t => t.identifier === touchMoveId);
+  pad.addEventListener('touchstart', e => {
+    if (state !== 'play' || touchMoveId !== null) return;
+    const t = Array.from(e.changedTouches || []).find(touch => {
       const r = pad.getBoundingClientRect();
-      moveRect = {cx:r.left+r.width/2, cy:r.top+r.height/2, r:r.width*0.34};
-      applyMove(t.clientX,t.clientY);
-    }, {passive:false});
-    pad.addEventListener('touchmove', e => {
-      const t = findMoveTouch(e); if (!t) return;
-      e.preventDefault(); if (state === 'play') applyMove(t.clientX,t.clientY); else resetMove();
-    }, {passive:false});
-    const endTouchMove = e => { if (findMoveTouch(e)) { touchMoveId = null; resetMove(); } };
-    pad.addEventListener('touchend',endTouchMove,{passive:false});
-    pad.addEventListener('touchcancel',endTouchMove,{passive:false});
-  }
+      return touch.clientX >= r.left && touch.clientX <= r.right && touch.clientY >= r.top && touch.clientY <= r.bottom;
+    });
+    if (!t) return;
+    e.preventDefault(); touchMoveId = t.identifier;
+    const r = pad.getBoundingClientRect();
+    moveRect = {cx:r.left+r.width/2, cy:r.top+r.height/2, r:r.width*0.34};
+    applyMove(t.clientX,t.clientY);
+  }, {passive:false});
+  pad.addEventListener('touchmove', e => {
+    const t = findMoveTouch(e); if (!t) return;
+    e.preventDefault(); if (state === 'play') applyMove(t.clientX,t.clientY); else resetMove();
+  }, {passive:false});
+  const endTouchMove = e => { if (findMoveTouch(e)) { touchMoveId = null; resetMove(); } };
+  pad.addEventListener('touchend',endTouchMove,{passive:false});
+  pad.addEventListener('touchcancel',endTouchMove,{passive:false});
   look.addEventListener('pointerdown',e=>{if(state!=='play'||lookId!==null)return;e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(lookId);});
   look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||state!=='play')return;e.preventDefault();const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;P.yaw-=dx*0.0048*settings.sens;P.pitch=clamp(P.pitch-dy*0.0048*settings.sens,-1.52,1.52);});
   const stopLook=e=>{if(e.pointerId===lookId)lookId=null;};
@@ -1745,7 +1748,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=59',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=60',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
