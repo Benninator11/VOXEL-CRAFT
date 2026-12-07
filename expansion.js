@@ -217,11 +217,11 @@
     if(d.state!=='play')return;
     spawnClock-=dt;
     if(spawnClock>0)return;
-    spawnClock=12;
+    spawnClock=20;
     const ghostType=inAether?'nebelgeist':'waldgeist';
     const types=inAether
       ? ['wolkenrochen','aetherdrache','sternenwächter','sonnenfalke','sonnenfalke','sonnenfalke','nebelgeist']
-      : ['wildschwein','wildschwein','wildschwein','wildschwein','waldgeist'];
+      : ['wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','waldgeist'];
     const all=d.mobs();
     const nearby=all.filter(m=>!m.remotePeer&&Math.hypot(m.x-d.P.x,m.z-d.P.z)<56);
     const ghosts=nearby.filter(m=>m.type===ghostType);
@@ -229,9 +229,22 @@
     const current=nearby.filter(m=>types.includes(m.type)).length;
     if(current>=3)return;
     const candidates=ghosts.length?types.filter(type=>type!==ghostType):types;
-    const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
-    const y=inAether?73:d.surfaceY(x,z);
-    if(y>2&&y<90)d.spawnMob(candidates[Math.floor(Math.random()*candidates.length)],x,y+0.1,z);
+    const chosen=candidates[Math.floor(Math.random()*candidates.length)];
+    // Waldgeister dürfen ausschließlich im normalen Wald-Biom (Biome-ID 1) erscheinen.
+    for(let attempt=0;attempt<10;attempt++){
+      const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
+      const y=inAether?73:d.surfaceY(x,z);
+      if(y<=2||y>=90)continue;
+      if(!inAether&&chosen==='waldgeist'){
+        const cx=Math.floor(x)>>4,cz=Math.floor(z)>>4;
+        const chunk=Array.from(d.chunks.values()).find(c=>c.cx===cx&&c.cz===cz);
+        if(!chunk)continue;
+        const biome=chunk.bm[(Math.floor(z)&15)*16+(Math.floor(x)&15)];
+        if(biome!==1)continue;
+      }
+      d.spawnMob(chosen,x,y+0.1,z);
+      break;
+    }
   }
   function expansionTick(){
     if(d.P.invincible){d.P.hp=20;d.P.hunger=20;d.P.thirst=20;}syncCheatAccess();
