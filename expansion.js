@@ -238,7 +238,7 @@
   }
   function boot(){
     initUI();
-    setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(7);expansionTick();}else syncCheatAccess();},500);
+    setInterval(()=>{if(d.state==='play'){spawnDimensionMobs(0.5);expansionTick();}else syncCheatAccess();},500);
     $('bNew').addEventListener('click',()=>{inAether=false;returnPoint=null;d.P.isAether=false;$('cheatPanel').classList.add('hidden');try{localStorage.removeItem(returnStorageKey());}catch(_){}});
     $('bCont').addEventListener('click',()=>{
       cheatPanelOpen=false;$('cheatPanel').classList.add('hidden');$('cheatPanel').style.display='none';undefined
