@@ -2,7 +2,7 @@
 // ===== Voxel Survival: Gameplay =====
 const $ = (id) => document.getElementById(id);
 const TEST = location.search.includes('test');
-const TOUCH_DEVICE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 0 || ('ontouchstart' in window);
+const TOUCH_DEVICE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints || 0) > 0 || ('ontouchstart' in window) || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
 const settings = { rd: 5, fov: 75, sens: 1, fog: 1, vol: 0.5, cb: false, rm: false, cap: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('vs_settings') || '{}')); } catch (e) { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('vs_settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } };
@@ -1613,49 +1613,52 @@ if (TOUCH_DEVICE) {
   requestAnimationFrame(() => requestAnimationFrame(positionTouchInventory));
   addEventListener('resize', positionTouchInventory);
   if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(positionTouchInventory)).observe(hotbarElement);
-  let moveId = null, lookId = null, moveRect = null, lookX = 0, lookY = 0, moveX = 0, moveY = 0, sprintToggle = false;
+  let lookId = null, lookX = 0, lookY = 0, sprintToggle = false;
+  // Robust tablet movement: four hold-buttons feed the exact same actions as WASD.
+  // Capture on document so input does not depend on a particular child element receiving events.
+  const touchMoveActions = new Map(), pointerMoveActions = new Map();
+  const movementActions = ['forward','back','left','right'];
+  const moveButtonFromTarget = target => target && target.closest ? target.closest('#movePad .move-dir') : null;
+  const refreshMoveKeys = () => {
+    const active = new Set([...touchMoveActions.values(), ...pointerMoveActions.values()]);
+    for (const action of movementActions) keys[action] = active.has(action);
+    touchAxisX = 0; touchAxisY = 0;
+  };
   const resetMove = () => {
-    moveId = null; moveX = moveY = 0; touchAxisX = touchAxisY = 0;
-    for (const k of ['forward','back','left','right']) keys[k] = false;
-    stick.style.transform = 'translate(0px,0px)';
+    touchMoveActions.clear(); pointerMoveActions.clear(); refreshMoveKeys();
   };
-  const applyMove = (x,y) => {
-    const dx=x-moveRect.cx, dy=y-moveRect.cy, max=moveRect.r;
-    const len=Math.hypot(dx,dy), scale=len>max?max/len:1, sx=dx*scale, sy=dy*scale;
-    moveX=sx/max; moveY=sy/max;
-    stick.style.transform='translate('+sx+'px,'+sy+'px)';
-    const dead=0.12, magnitude=Math.hypot(moveX,moveY);
-    const strength=magnitude<=dead?0:(magnitude-dead)/(1-dead);
-    const strengthScale=magnitude>0?strength/magnitude:0;
-    touchAxisX=moveX*strengthScale; touchAxisY=-moveY*strengthScale;
+  document.addEventListener('touchstart', e => {
+    if (state !== 'play') return;
+    const button = moveButtonFromTarget(e.target);
+    if (!button) return;
+    const action = button.dataset.move;
+    if (!movementActions.includes(action)) return;
+    e.preventDefault();
+    for (const touch of Array.from(e.changedTouches || [])) touchMoveActions.set(touch.identifier, action);
+    refreshMoveKeys();
+  }, {capture:true, passive:false});
+  const endTouchMovement = e => {
+    let changed = false;
+    for (const touch of Array.from(e.changedTouches || [])) changed = touchMoveActions.delete(touch.identifier) || changed;
+    if (changed) refreshMoveKeys();
   };
-  // Touchscreens use native Touch Events for the movement pad. Pointer Events are
-  // kept for mouse/pen only; some tablet browsers deliver pointer capture unreliably.
-  pad.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||state!=='play')return;e.preventDefault();moveId=e.pointerId;try{pad.setPointerCapture(moveId);}catch(_){}const r=pad.getBoundingClientRect();moveRect={cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*0.34};applyMove(e.clientX,e.clientY);});
-  pad.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&e.pointerId===moveId){e.preventDefault();if(state==='play')applyMove(e.clientX,e.clientY);else resetMove();}});
-  const stopMove=e=>{if(e.pointerType!=='touch'&&e.pointerId===moveId)resetMove();};
-  pad.addEventListener('pointerup',stopMove);pad.addEventListener('pointercancel',stopMove);pad.addEventListener('lostpointercapture',e=>{if(e.pointerId===moveId)resetMove();});
-  let touchMoveId = null;
-  const findMoveTouch = e => Array.from(e.changedTouches || []).find(t => t.identifier === touchMoveId);
-  pad.addEventListener('touchstart', e => {
-    if (state !== 'play' || touchMoveId !== null) return;
-    const t = Array.from(e.changedTouches || []).find(touch => {
-      const r = pad.getBoundingClientRect();
-      return touch.clientX >= r.left && touch.clientX <= r.right && touch.clientY >= r.top && touch.clientY <= r.bottom;
-    });
-    if (!t) return;
-    e.preventDefault(); touchMoveId = t.identifier;
-    const r = pad.getBoundingClientRect();
-    moveRect = {cx:r.left+r.width/2, cy:r.top+r.height/2, r:r.width*0.34};
-    applyMove(t.clientX,t.clientY);
-  }, {passive:false});
-  pad.addEventListener('touchmove', e => {
-    const t = findMoveTouch(e); if (!t) return;
-    e.preventDefault(); if (state === 'play') applyMove(t.clientX,t.clientY); else resetMove();
-  }, {passive:false});
-  const endTouchMove = e => { if (findMoveTouch(e)) { touchMoveId = null; resetMove(); } };
-  pad.addEventListener('touchend',endTouchMove,{passive:false});
-  pad.addEventListener('touchcancel',endTouchMove,{passive:false});
+  document.addEventListener('touchend', endTouchMovement, {capture:true, passive:false});
+  document.addEventListener('touchcancel', endTouchMovement, {capture:true, passive:false});
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || state !== 'play') return;
+    const button = moveButtonFromTarget(e.target);
+    if (!button) return;
+    const action = button.dataset.move;
+    if (!movementActions.includes(action)) return;
+    e.preventDefault();
+    pointerMoveActions.set(e.pointerId, action);
+    refreshMoveKeys();
+  }, true);
+  const endPointerMovement = e => {
+    if (pointerMoveActions.delete(e.pointerId)) refreshMoveKeys();
+  };
+  document.addEventListener('pointerup', endPointerMovement, true);
+  document.addEventListener('pointercancel', endPointerMovement, true);
   look.addEventListener('pointerdown',e=>{if(state!=='play'||lookId!==null)return;e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(lookId);});
   look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||state!=='play')return;e.preventDefault();const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;P.yaw-=dx*0.0048*settings.sens;P.pitch=clamp(P.pitch-dy*0.0048*settings.sens,-1.52,1.52);});
   const stopLook=e=>{if(e.pointerId===lookId)lookId=null;};
@@ -1748,7 +1751,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=60',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=61',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
