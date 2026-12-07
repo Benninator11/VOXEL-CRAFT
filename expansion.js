@@ -214,10 +214,20 @@
     btn.hidden=!cheatUnlocked||d.state!=='play';
   }
   function spawnDimensionMobs(dt){
-    if(d.state!=='play')return;spawnClock-=dt;if(spawnClock>0)return;spawnClock=7;
-    const types=inAether?['wolkenrochen','aetherdrache','sternenwächter','nebelgeist','sonnenfalke']:['wildschwein','waldgeist','waldgeist','waldgeist'];
-    const current=d.mobs().filter(m=>types.includes(m.type)).length;
-    if(current>=5)return;
+    if(d.state!=='play')return;
+    spawnClock-=dt;
+    if(spawnClock>0)return;
+    spawnClock=12;
+    const ghostType=inAether?'nebelgeist':'waldgeist';
+    const types=inAether
+      ? ['wolkenrochen','aetherdrache','sternenwächter','sonnenfalke','sonnenfalke','sonnenfalke','nebelgeist']
+      : ['wildschwein','wildschwein','wildschwein','wildschwein','waldgeist'];
+    const all=d.mobs();
+    const nearby=all.filter(m=>!m.remotePeer&&Math.hypot(m.x-d.P.x,m.z-d.P.z)<56);
+    const ghosts=nearby.filter(m=>m.type===ghostType);
+    for(const extra of ghosts.slice(1)) { const i=all.indexOf(extra); if(i>=0)all.splice(i,1); }
+    const current=nearby.filter(m=>types.includes(m.type)).length;
+    if(current>=3||ghosts.length>=1&&Math.random()<0.8)return;
     const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
     const y=inAether?73:d.surfaceY(x,z);
     if(y>2&&y<90)d.spawnMob(types[Math.floor(Math.random()*types.length)],x,y+0.1,z);
