@@ -449,3 +449,34 @@ test('Aether expansion adds 45 items, seven mobs, seventeen landmarks and secret
   expect(respawn.z).toBeCloseTo(overworldSpawn.z, 1);
   expect(await page.locator('#dimensionBtn').count()).toBe(0);
 });
+
+
+test('Hidden RAM recipe crafts from the exact four ingredients at a workbench', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'Crafting verification runs on desktop Chromium.');
+  const errors = await startWorld(page);
+  const result = await page.evaluate(() => {
+    const p = DEV.P, x = Math.floor(p.x) + 2, y = Math.floor(p.y), z = Math.floor(p.z);
+    DEV.setBlock(x, y, z, 14, false);
+    const recipe = DEV.RECIPES.find(r => r.hidden && r.out && r.out[0] === 178);
+    if (!recipe) return { error: 'hidden recipe missing' };
+    for (const id of [132, 106, 177, 11]) DEV.addItem(id, 1);
+    const filled = DEV.fillCraftGrid(recipe);
+    const matched = DEV.gridRecipe() === recipe;
+    const visibleInRecipeBook = [...document.querySelectorAll('#recipes button')].some(b => b.textContent.includes('RAM'));
+    DEV.craftFromGrid();
+    return {
+      filled, matched, visibleInRecipeBook,
+      ramCount: DEV.countItem(178),
+      ingredientsLeft: [132, 106, 177, 11].map(id => DEV.countItem(id)),
+      workbenchNearby: DEV.getB(x, y, z, 0) === 14
+    };
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.workbenchNearby).toBe(true);
+  expect(result.filled).toBe(true);
+  expect(result.matched).toBe(true);
+  expect(result.visibleInRecipeBook).toBe(false);
+  expect(result.ramCount).toBe(1);
+  expect(result.ingredientsLeft).toEqual([0, 0, 0, 0]);
+  expect(errors).toEqual([]);
+});
