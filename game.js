@@ -456,7 +456,7 @@ function moveBody(e, w, h, dt) {
 }
 function surfaceY(x, z) {
   const cx = Math.floor(x) >> 4, cz = Math.floor(z) >> 4;
-  if (!getChunk(cx, cz)) genChunk(cx, cz);
+  if (!getChunk(cx, cz)) { queueChunk(cx, cz); return SEA; }
   for (let y = CH - 1; y >= 0; y--) { const bb = getB(Math.floor(x), y, Math.floor(z)); if (bb !== 0 && !PLANT(bb)) return y + 1; }
   return CH;
 }
@@ -472,7 +472,7 @@ function findSpawn() {
   }
   return { x: 0.5, z: 0.5 };
 }
-function ensureAround(x, z) { const cx = Math.floor(x) >> 4, cz = Math.floor(z) >> 4; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!getChunk(cx + dx, cz + dz)) genChunk(cx + dx, cz + dz); }
+function ensureAround(x, z) { const cx = Math.floor(x) >> 4, cz = Math.floor(z) >> 4; if (!getChunk(cx, cz)) genChunk(cx, cz); }
 
 // ---------- Schaden / Tod ----------
 function damagePlayer(a, cause, force) {
@@ -1751,7 +1751,7 @@ function frame(now) {
   if (state !== 'menu') {
     if (state === 'play') { acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } autoT += dt; }
     const mobileMode = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
-    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 3) : settings.rd, state === 'play' ? (mobileMode ? 0.8 : 3) : 1.5); remeshDirty(1);
+    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 3) : settings.rd, state === 'play' ? (mobileMode ? 3 : 4) : 2); remeshDirty(1);
     if (uiDirty) { renderHot(); uiDirty = false; }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; updateHUD(); }
     if (state === 'play') { mapT -= dt; if (mapT <= 0) { mapT = TOUCH_DEVICE ? 1.8 : 0.4; updateMap(); } }
@@ -1769,7 +1769,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=63',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=64',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
