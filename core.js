@@ -105,10 +105,11 @@ function waterContains(x, y, z) {
 
 const ctr = (v) => Math.max(0, Math.min(1, (v - 0.5) * 2.6 + 0.5));
 const unit = (v) => Math.max(0, Math.min(1, v));
-function genChunk(cx, cz) {
+function* genChunkSteps(cx, cz) {
   const b = new Uint8Array(VOL), hm = new Uint8Array(256), bm = new Uint8Array(256);
   const ch = { cx, cz, b, hm, bm, mesh: null, dirty: false, cabin: null };
-  for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+  for (let z = 0; z < CS; z++) {
+    for (let x = 0; x < CS; x++) {
     const wx = cx * CS + x, wz = cz * CS + z, ci = x + z * CS;
     const warpX = (noise2(wx * 0.0035, wz * 0.0035, 71) - 0.5) * 56;
     const warpZ = (noise2(wx * 0.0035 + 80, wz * 0.0035 - 80, 73) - 0.5) * 56;
@@ -206,11 +207,14 @@ function genChunk(cx, cz) {
     }
     for (let y = h + 1; y <= (river || lake ? waterLevel : SEA); y++) b[idx(x, y, z)] = 5;
     if (h < SEA && t2 < 0.3) b[idx(x, SEA, z)] = 19;
+    }
+    yield;
   }
   const put = (x, y, z, id, airOnly) => { if (x < 0 || x >= CS || z < 0 || z >= CS || y < 0 || y >= CH) return; const i = idx(x, y, z); if (!airOnly || b[i] === 0 || PLANT(b[i])) b[i] = id; };
   const blob = (x, y, z, r, id, flat) => { for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy * (flat ? 2 : 1) + dz * dz > r * r + 1) continue; put(x + dx, y + dy, z + dz, id, true); } };
   // Bäume, Kakteen, Felsen, Pflanzen
-  for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+  for (let z = 0; z < CS; z++) {
+    for (let x = 0; x < CS; x++) {
     const ci = x + z * CS, h = hm[ci], biome = bm[ci], g = b[idx(x, h, z)], wx = cx * CS + x, wz = cz * CS + z;
     if (h <= SEA || h + 14 >= CH) continue;
     const r = hash3(wx, 0, wz, 901), r2 = hash3(wx, 1, wz, 902), grassy = g === 1 || g === 30 || g === 18 || (biome === 13 && g === 29);
@@ -231,6 +235,8 @@ function genChunk(cx, cz) {
       else if (biome === 0 && r > 0.955) b[idx(x, base, z)] = r2 < 0.5 ? 27 : 28;
       else if ((biome === 1 || biome === 9) && r > 0.985) b[idx(x, base, z)] = r2 < 0.5 ? 27 : 28;
     }
+    }
+    yield;
   }
   // Eine Hütte pro zufällig versetzter 6x6-Chunk-Region verhindert Chunk-Raster.
   const regionX = Math.floor(cx / 6), regionZ = Math.floor(cz / 6);
@@ -347,6 +353,34 @@ function genChunk(cx, cz) {
   return ch;
 }
 
+// Synchronous compatibility path for spawn/setup and explicit world edits.
+var chunkGenQueue = [], chunkGenPending = new Map();
+function queueChunk(cx, cz) {
+  const key = ck(cx, cz);
+  if (getChunk(cx, cz) || chunkGenPending.has(key)) return;
+  const job = { key, it: genChunkSteps(cx, cz) };
+  chunkGenPending.set(key, job); chunkGenQueue.push(job);
+}
+function genChunk(cx, cz) {
+  const existing = getChunk(cx, cz); if (existing) return existing;
+  const key = ck(cx, cz); let job = chunkGenPending.get(key);
+  if (!job) { job = { key, it: genChunkSteps(cx, cz) }; chunkGenPending.set(key, job); }
+  while (chunkGenPending.get(key) === job) {
+    const result = job.it.next();
+    if (result.done) { chunkGenPending.delete(key); return result.value; }
+  }
+  return getChunk(cx, cz);
+}
+function processChunkQueue(budgetMs) {
+  const started = performance.now(); let steps = 0;
+  while (chunkGenQueue.length && steps < 256 && (steps === 0 || performance.now() - started < budgetMs)) {
+    const job = chunkGenQueue.shift();
+    if (chunkGenPending.get(job.key) !== job) continue;
+    const result = job.it.next(); steps++;
+    if (result.done) chunkGenPending.delete(job.key); else chunkGenQueue.push(job);
+  }
+}
+
 function setBlock(x, y, z, id, record = true) {
   if (y < 0 || y >= CH) return;
   const cx = x >> 4, cz = z >> 4, c = getChunk(cx, cz);
@@ -354,6 +388,7 @@ function setBlock(x, y, z, id, record = true) {
   const i = idx(x & 15, y, z & 15);
   if (c.b[i] === id) return;
   c.b[i] = id;
+  c.revision = (c.revision || 0) + 1;
   if (typeof mapMem !== 'undefined') mapMem.delete(ck(cx, cz));
   if (record) {
     const k = editKey(cx, cz);
@@ -367,7 +402,7 @@ function setBlock(x, y, z, id, record = true) {
   if (lx === 0) markDirty(cx - 1, cz); if (lx === 15) markDirty(cx + 1, cz);
   if (lz === 0) markDirty(cx, cz - 1); if (lz === 15) markDirty(cx, cz + 1);
 }
-function markDirty(cx, cz) { const c = getChunk(cx, cz); if (c) c.dirty = true; }
+function markDirty(cx, cz) { const c = getChunk(cx, cz); if (c) { c.dirty = true; c.revision = (c.revision || 0) + 1; } }
 
 // ---------- Meshing ----------
 const FACES = [
@@ -403,7 +438,7 @@ function faceVisible(b, nb, face) {
   if (nb === 12) return b !== 12;
   return false;
 }
-function buildMesh(ch) {
+function* buildMeshSteps(ch) {
   const op = [], wt = [];
   const ox = ch.cx * CS, oz = ch.cz * CS, b = ch.b;
   const solidAt = (x, y, z) => {
@@ -412,7 +447,9 @@ function buildMesh(ch) {
     return id !== 0 && !WATER(id) && id !== 12 && !PLANT(id);
   };
   const ao4 = [0, 0, 0, 0], p = [0, 0, 0];
-  for (let y = 0; y < CH; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+  for (let y = 0; y < CH; y++) {
+    for (let z = 0; z < CS; z++) {
+      for (let x = 0; x < CS; x++) {
     const id = b[idx(x, y, z)];
     if (id === 0) continue;
     const isWater = WATER(id), out = isWater ? wt : op;
@@ -462,8 +499,16 @@ function buildMesh(ch) {
       const tri = ao4[0] + ao4[2] < ao4[1] + ao4[3] ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3];
       for (const q of tri) { const v = vert[q]; for (let i = 0; i < 8; i++) out.push(v[i]); }
     }
+      }
+    }
+    yield;
   }
   return { op: new Float32Array(op), wt: new Float32Array(wt) };
+}
+function buildMesh(ch) {
+  const task = buildMeshSteps(ch); let result;
+  do { result = task.next(); } while (!result.done);
+  return result.value;
 }
 
 // ---------- WebGL ----------
@@ -568,11 +613,29 @@ function upload(arr) {
   return { buf, n: arr.length / 8 };
 }
 function freeMesh(ch) { if (!ch.mesh) return; for (const k of ['op', 'wt']) if (ch.mesh[k]) gl.deleteBuffer(ch.mesh[k].buf); ch.mesh = null; }
+var chunkMeshQueue = [], chunkMeshPending = new Map();
 function meshChunk(ch) {
-  freeMesh(ch);
-  const m = buildMesh(ch);
-  ch.mesh = { op: upload(m.op), wt: upload(m.wt) };
-  ch.dirty = false;
+  if (!ch || (ch.mesh && !ch.dirty)) return;
+  const key = ck(ch.cx, ch.cz);
+  if (chunkMeshPending.has(key) || chunkMeshPending.size >= 12) return;
+  const job = { key, ch, revision: ch.revision || 0, it: buildMeshSteps(ch) };
+  chunkMeshPending.set(key, job); chunkMeshQueue.push(job);
+}
+function processMeshQueue(budgetMs) {
+  const started = performance.now(); let steps = 0;
+  while (chunkMeshQueue.length && steps < 128 && (steps === 0 || performance.now() - started < budgetMs)) {
+    const job = chunkMeshQueue.shift();
+    if (chunkMeshPending.get(job.key) !== job) continue;
+    if (getChunk(job.ch.cx, job.ch.cz) !== job.ch) { chunkMeshPending.delete(job.key); continue; }
+    const result = job.it.next(); steps++;
+    if (!result.done) { chunkMeshQueue.push(job); continue; }
+    chunkMeshPending.delete(job.key);
+    if (getChunk(job.ch.cx, job.ch.cz) !== job.ch) continue;
+    if ((job.ch.revision || 0) !== job.revision) { job.ch.dirty = true; continue; }
+    freeMesh(job.ch);
+    job.ch.mesh = { op: upload(result.value.op), wt: upload(result.value.wt) };
+    job.ch.dirty = false;
+  }
 }
 function attribs() {
   gl.vertexAttribPointer(A.p, 3, gl.FLOAT, false, 32, 0);
@@ -629,34 +692,40 @@ function buildSpiral(R) { spiral = []; for (let dz = -R; dz <= R; dz++) for (let
 var lastUnload = 0;
 function streamChunks(px, pz, rd, budgetMs) {
   if (spiralR !== rd + 1) buildSpiral(rd + 1);
-  const pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), t0 = performance.now();
-  let did = true;
-  while (did && performance.now() - t0 < budgetMs) {
-    did = false;
-    for (const [dx, dz] of spiral) {
-      if (!getChunk(pcx + dx, pcz + dz)) { genChunk(pcx + dx, pcz + dz); did = true; break; }
-    }
-    if (did) continue;
-    for (const [dx, dz, d2] of spiral) {
-      if (d2 > rd * rd) continue;
-      const c = getChunk(pcx + dx, pcz + dz);
-      if (c && !c.mesh && getChunk(c.cx + 1, c.cz) && getChunk(c.cx - 1, c.cz) && getChunk(c.cx, c.cz + 1) && getChunk(c.cx, c.cz - 1)) { meshChunk(c); did = true; break; }
-    }
+  const pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS);
+  const mobile = (typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE) ||
+    (typeof matchMedia === 'function' && matchMedia('(max-width:760px)').matches);
+  const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 3.5 : 5);
+  for (const [dx, dz] of spiral) {
+    if (chunkGenPending.size >= (mobile ? 7 : 10)) break;
+    if (!getChunk(pcx + dx, pcz + dz)) queueChunk(pcx + dx, pcz + dz);
   }
+  for (const [dx, dz, d2] of spiral) {
+    if (d2 > rd * rd || chunkMeshPending.size >= (mobile ? 7 : 10)) continue;
+    const c = getChunk(pcx + dx, pcz + dz);
+    if (c && (!c.mesh || c.dirty) &&
+        getChunk(c.cx + 1, c.cz) && getChunk(c.cx - 1, c.cz) &&
+        getChunk(c.cx, c.cz + 1) && getChunk(c.cx, c.cz - 1)) meshChunk(c);
+  }
+  processChunkQueue(budget * 0.48);
+  processMeshQueue(budget * 0.52);
   const now = performance.now();
   if (now - lastUnload > 1000) {
     lastUnload = now;
     for (const [k, c] of chunks) {
       const d = Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz));
-      if (d > rd + 2) freeMesh(c);
-      if (d > rd + 5) chunks.delete(k); // Edits liegen separat in allEdits
+      if (d > rd + 2) {
+        freeMesh(c);
+        if (chunkMeshPending.has(k)) chunkMeshPending.delete(k);
+      }
+      if (d > rd + 5) chunks.delete(k);
     }
   }
 }
 function remeshDirty(maxPerFrame = 1) {
   let done = 0;
   for (const c of chunks.values()) {
-    if (!c.dirty || !c.mesh || !getChunk(c.cx + 1, c.cz) || !getChunk(c.cx - 1, c.cz) || !getChunk(c.cx, c.cz + 1) || !getChunk(c.cx, c.cz - 1)) continue;
+    if (!c.dirty || !getChunk(c.cx + 1, c.cz) || !getChunk(c.cx - 1, c.cz) || !getChunk(c.cx, c.cz + 1) || !getChunk(c.cx, c.cz - 1)) continue;
     meshChunk(c);
     if (++done >= maxPerFrame) break;
   }
