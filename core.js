@@ -354,6 +354,7 @@ function setBlock(x, y, z, id, record = true) {
   const i = idx(x & 15, y, z & 15);
   if (c.b[i] === id) return;
   c.b[i] = id;
+  if (typeof mapMem !== 'undefined') mapMem.delete(ck(cx, cz));
   if (record) {
     const k = editKey(cx, cz);
     let e = allEdits.get(k);
