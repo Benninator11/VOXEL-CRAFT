@@ -1362,24 +1362,40 @@ function render(alpha) {
 // ---------- Karte ----------
 const mapMem = new Map(), found = new Map();
 function colAt(x, z) {
-  const c = getChunk(x >> 4, z >> 4); if (!c) return null;
-  const lx = x & 15, lz = z & 15;
-  for (let y = CH - 1; y >= 0; y--) { const b = c.b[idx(lx, y, lz)]; if (b) { const col = BLOCKS[b].c, s = 0.7 + 0.3 * (y / CH); return [col[0] * s * 255, col[1] * s * 255, col[2] * s * 255]; } }
-  return [0, 0, 0];
+  const cx = x >> 4, cz = z >> 4, c = getChunk(cx, cz); if (!c) return null;
+  const key = ck(cx, cz);
+  let m = mapMem.get(key);
+  if (!m) {
+    m = new Uint8Array(256 * 3);
+    for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) {
+      const q = (lz * 16 + lx) * 3;
+      for (let y = CH - 1; y >= 0; y--) {
+        const b = c.b[idx(lx, y, lz)];
+        if (!b) continue;
+        const def = BLOCKS[b];
+        if (def && def.c) { const shade = 0.7 + 0.3 * (y / CH); m[q] = def.c[0] * shade * 255; m[q + 1] = def.c[1] * shade * 255; m[q + 2] = def.c[2] * shade * 255; }
+        break;
+      }
+    }
+    mapMem.set(key, m);
+  }
+  const q = (((z & 15) * 16) + (x & 15)) * 3;
+  return [m[q], m[q + 1], m[q + 2]];
 }
 function updateMap() {
-  const R = 48, mc = $('mini').getContext('2d'), im = mc.createImageData(96, 96);
+  const mobileMap = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
+  const R = mobileMap ? 24 : 48, scale = mobileMap ? 0.5 : 1;
+  const mc = $('mini').getContext('2d'), im = mc.createImageData(96, 96);
   for (let j = 0; j < 96; j++) for (let i = 0; i < 96; i++) {
-    const wx = Math.floor(P.x) - R + i * 1, wz = Math.floor(P.z) - R + j * 1; // 1 Block = 1 px bei 96 px => Radius 48
+    const wx = Math.floor(P.x - R + i * scale), wz = Math.floor(P.z - R + j * scale);
     const col = colAt(wx, wz), o = (j * 96 + i) * 4;
-    if (col) { im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255;
-      const k = ck(wx >> 4, wz >> 4); let m = mapMem.get(k); if (!m) { m = new Uint8Array(256 * 3); mapMem.set(k, m); }
-      const q = ((wz & 15) * 16 + (wx & 15)) * 3; m[q] = col[0]; m[q + 1] = col[1]; m[q + 2] = col[2] }
-    else im.data[o + 3] = 255;
+    if (col) { im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; }
+    im.data[o + 3] = 255;
   }
-  mc.putImageData(im, 0, 0); mc.fillStyle = '#fff'; mc.fillRect(R - 2, R - 2, 4, 4);
-  for (const c of chunks.values()) if (c.cabin && Math.hypot(c.cabin.x - P.x, c.cabin.z - P.z) < 50) found.set(c.cx + ',' + c.cz, c.cabin);
-  for (const m of mobs) { const dx = m.x - P.x + R, dz = m.z - P.z + R; if (dx > 0 && dz > 0 && dx < 96 && dz < 96) { mc.fillStyle = m.type === 'pig' ? '#fbb' : '#f33'; mc.fillRect(dx - 1, dz - 1, 3, 3); } }
+  mc.putImageData(im, 0, 0); mc.fillStyle = '#fff'; mc.fillRect(47, 47, 3, 3);
+  const worldRadius = R;
+  for (const c of chunks.values()) if (c.cabin && Math.hypot(c.cabin.x - P.x, c.cabin.z - P.z) < worldRadius + 2) found.set(c.cx + ',' + c.cz, c.cabin);
+  for (const m of mobs) { const dx = (m.x - P.x) / scale + 48, dz = (m.z - P.z) / scale + 48; if (dx > 0 && dz > 0 && dx < 96 && dz < 96) { mc.fillStyle = m.type === 'pig' ? '#fbb' : '#f33'; mc.fillRect(dx - 1, dz - 1, 3, 3); } }
 }
 function drawBigMap() {
   const c = $('map'), g = c.getContext('2d'), R = 128, im = g.createImageData(512, 512);
@@ -1753,7 +1769,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=62',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=63',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
