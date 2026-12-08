@@ -704,13 +704,13 @@ function streamChunks(px, pz, rd, budgetMs) {
   const pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS);
   const mobile = (typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE) ||
     (typeof matchMedia === 'function' && matchMedia('(max-width:760px)').matches);
-  const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 3.5 : 5);
+  const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 4.5 : 5);
   for (const [dx, dz] of spiral) {
-    if (chunkGenPending.size >= (mobile ? 7 : 10)) break;
+    if (chunkGenPending.size >= (mobile ? 9 : 10)) break;
     if (!getChunk(pcx + dx, pcz + dz)) queueChunk(pcx + dx, pcz + dz);
   }
   for (const [dx, dz, d2] of spiral) {
-    if (d2 > rd * rd || chunkMeshPending.size >= (mobile ? 7 : 10)) continue;
+    if (d2 > rd * rd || chunkMeshPending.size >= (mobile ? 9 : 10)) continue;
     const c = getChunk(pcx + dx, pcz + dz);
     if (c && (!c.mesh || c.dirty) &&
         getChunk(c.cx + 1, c.cz) && getChunk(c.cx - 1, c.cz) &&
