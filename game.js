@@ -296,7 +296,7 @@ async function saveGame(manual) {
 async function loadGame() {
   let meta = null, bad = 0;
   try { meta = await unpack(await DB.get('meta')); } catch (e) { bad++; }
-  allEdits.clear(); chunks.clear();
+  allEdits.clear(); resetChunkJobs(); chunks.clear();
   if (!meta) return false;
   try {
     for (const k of await DB.keys()) if (String(k).startsWith('c:')) { try { allEdits.set(String(k).slice(2), await unpack(await DB.get(k))); } catch (e) { bad++; } }
@@ -417,7 +417,7 @@ async function importWorldJSON(file) {
     const exportedProfile = rows.find(row => row[0] === exportedId);
     if (exportedProfile) await storeMultiplayerProfile(exportedProfile[1], importingClientId);
   }
-  chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
+  chunks.forEach(freeMesh); resetChunkJobs(); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
   if (!await loadGame()) throw new Error('Importierter Spielstand konnte nicht geladen werden');
   begin(false);
   note(isMultiplayer ? 'Mehrspieler-Welt importiert · du kannst jetzt einen neuen Raum erstellen' : 'Welt erfolgreich importiert');
@@ -1726,7 +1726,7 @@ $('bNew').onclick = async () => {
   if (!$('bCont').disabled && !$('bNew').dataset.sure) { $('bNew').dataset.sure = 1; $('bNew').textContent = 'Sicher? Alter Spielstand wird gelöscht!'; $('bNew').classList.add('danger'); setTimeout(() => { delete $('bNew').dataset.sure; $('bNew').textContent = 'Neue Welt'; $('bNew').classList.remove('danger'); }, 3500); return; }
   delete $('bNew').dataset.sure; $('bNew').textContent = 'Neue Welt'; $('bNew').classList.remove('danger');
   const s = $('seed').value.trim(); G.seedStr = s || String(Math.floor(rnd() * 1e9));
-  chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
+  chunks.forEach(freeMesh); resetChunkJobs(); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); resetState();
   SEED = (/^-?\d+$/.test(G.seedStr) ? parseInt(G.seedStr, 10) : fnv(G.seedStr)) | 0;
   try { await DB.clear(); } catch (e) { /* ignore */ }
   begin(true); addItem(104, 1); addItem(102, 3); addItem(129, 1); saveGame();
@@ -1735,7 +1735,7 @@ $('bCont').onclick = async () => { chunks.forEach(freeMesh); resetState(); if (a
 
 // ---------- Menü-Panorama ----------
 function initMenuWorld() {
-  chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); SEED = 777; G.t = 0.14; W.rain = false;
+  chunks.forEach(freeMesh); resetChunkJobs(); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear(); SEED = 777; G.t = 0.14; W.rain = false;
   ensureAround(0.5, 0.5); menuY = surfaceY(0.5, 0.5) + 14; menuReady = true;
 }
 const SPLASH = ['Kein Creeper weit und breit!', 'Jetzt mit Rissen!', 'Gebaut ohne Engine!', 'Pixel für Pixel!', 'Überlebe die Nacht!', 'TNT ist dein Freund!', 'Vorsicht, Zombies!', 'Einmal tief graben!'];
