@@ -1,4 +1,4 @@
-# VoxelCraft Survival (Ego-Perspektive, Browser)
+# VoxelCraft Survival
 
 ## 🌐 Live-Webseite
 
