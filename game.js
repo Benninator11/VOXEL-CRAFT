@@ -1227,13 +1227,13 @@ const blockTint = (id) => (BLOCKS[id] ? BLOCKS[id].c : [1, 1, 1]);
 function render(alpha) {
   const pixelRatio = window.devicePixelRatio || 1;
   const mobile = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
-  const dpr = Math.min(pixelRatio, mobile ? 0.65 : 1.5), w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
+  const dpr = Math.min(pixelRatio, mobile ? 0.9 : 1.5), w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; fx.width = innerWidth; fx.height = innerHeight; }
   const menu = state === 'menu', k = dayK();
   let sky = mix([0.02, 0.03, 0.09], [0.5, 0.74, 0.96], k), light = 0.3 + 0.7 * k;
   if (P.isAether) { sky = mix(sky, [0.28, 0.22, 0.58], 0.62); light = Math.min(1.15, light * 1.08); }
   const dusk = Math.abs(sunH()); if (dusk < 0.2) sky = mix(sky, [0.95, 0.55, 0.3], (1 - dusk / 0.2) * 0.5);
-  const rdv = menu ? (mobile ? 2 : 5) : (mobile ? Math.min(settings.rd, 2) : settings.rd);
+  const rdv = menu ? (mobile ? 3 : 5) : (mobile ? Math.min(settings.rd, 3) : settings.rd);
   let far = rdv * CS * 0.95 * (menu ? 1 : settings.fog);
   if (W.rain && !menu) { sky = mix(sky, [0.4, 0.42, 0.46].map((v) => v * (0.3 + 0.7 * k)), 0.6); light *= 0.8; far *= 0.7; }
   if (W.flash > 0) { sky = mix(sky, [1, 1, 1], W.flash * 0.6); light = Math.min(1.2, light + W.flash * 0.5); }
@@ -1305,7 +1305,7 @@ function render(alpha) {
     const now = performance.now();
     if (!cloudMesh || now - cloudRefresh >= 250) {
       const cl = [], sz = 12, drift = now / 1000 * 0.6, ccx = Math.floor((ex + drift) / sz), ccz = Math.floor(ez / sz), cc = W.rain ? [0.7, 0.72, 0.76] : [1, 1, 1];
-      const cloudRadius = mobile ? 4 : 11;
+      const cloudRadius = mobile ? 6 : 11;
       for (let dz = -cloudRadius; dz <= cloudRadius; dz++) for (let dx = -cloudRadius; dx <= cloudRadius; dx++) { const gx = ccx + dx, gz = ccz + dz; if (noise2(gx * 0.33, gz * 0.33, 99) > (W.rain ? 0.44 : 0.56)) { const x0 = gx * sz - drift, z0 = gz * sz; pushBox(cl, x0, CH + 12, z0, x0 + sz, CH + 15, z0 + sz, cc, 0); } }
       gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cl), gl.STATIC_DRAW);
@@ -1751,7 +1751,7 @@ function frame(now) {
   if (state !== 'menu') {
     if (state === 'play') { acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } autoT += dt; }
     const mobileMode = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
-    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 3) : settings.rd, state === 'play' ? (mobileMode ? 3 : 4) : 2); remeshDirty(1);
+    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 4) : settings.rd, state === 'play' ? (mobileMode ? 4.5 : 4) : 2.5); remeshDirty(1);
     if (uiDirty) { renderHot(); uiDirty = false; }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; updateHUD(); }
     if (state === 'play') { mapT -= dt; if (mapT <= 0) { mapT = TOUCH_DEVICE ? 1.8 : 0.4; updateMap(); } }
@@ -1769,11 +1769,11 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=64',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=65',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
-window.DEV = { P, G, W, inv, ITEMS, BLOCKS, MOBS, WATER, WATER_LEVEL, WATER_HEIGHT, waterContains, waterTick, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, genChunk, ensureAround, surfaceY, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; } };
+window.DEV = { P, G, W, inv, ITEMS, BLOCKS, MOBS, WATER, WATER_LEVEL, WATER_HEIGHT, waterContains, waterTick, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, genChunk, ensureAround, surfaceY, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; }, fillCraftGrid, gridRecipe, craftFromGrid, craftGrid };
 window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
