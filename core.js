@@ -704,9 +704,9 @@ function streamChunks(px, pz, rd, budgetMs) {
   const pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS);
   const mobile = (typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE) ||
     (typeof matchMedia === 'function' && matchMedia('(max-width:760px)').matches);
-  const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 4.5 : 5);
+  const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 6 : 5);
   for (const [dx, dz] of spiral) {
-    if (chunkGenPending.size >= (mobile ? 9 : 10)) break;
+    if (chunkGenPending.size >= (mobile ? 12 : 10)) break;
     if (!getChunk(pcx + dx, pcz + dz)) queueChunk(pcx + dx, pcz + dz);
   }
   for (const [dx, dz, d2] of spiral) {
@@ -716,8 +716,8 @@ function streamChunks(px, pz, rd, budgetMs) {
         getChunk(c.cx + 1, c.cz) && getChunk(c.cx - 1, c.cz) &&
         getChunk(c.cx, c.cz + 1) && getChunk(c.cx, c.cz - 1)) meshChunk(c);
   }
-  processChunkQueue(budget * 0.48);
-  processMeshQueue(budget * 0.52);
+  processChunkQueue(budget * 0.75);
+  processMeshQueue(budget * 0.25);
   const now = performance.now();
   if (now - lastUnload > 1000) {
     lastUnload = now;
