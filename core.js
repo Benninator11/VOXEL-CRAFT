@@ -358,13 +358,17 @@ var chunkGenQueue = [], chunkGenPending = new Map();
 function queueChunk(cx, cz) {
   const key = ck(cx, cz);
   if (getChunk(cx, cz) || chunkGenPending.has(key)) return;
-  const job = { key, it: genChunkSteps(cx, cz) };
+  const pending = chunkGenPending.get(key);
+  if (pending && pending.seed === SEED) return;
+  if (pending) chunkGenPending.delete(key);
+  const job = { key, cx, cz, seed: SEED, it: genChunkSteps(cx, cz) };
   chunkGenPending.set(key, job); chunkGenQueue.push(job);
 }
 function genChunk(cx, cz) {
   const existing = getChunk(cx, cz); if (existing) return existing;
   const key = ck(cx, cz); let job = chunkGenPending.get(key);
-  if (!job) { job = { key, it: genChunkSteps(cx, cz) }; chunkGenPending.set(key, job); }
+  if (job && job.seed !== SEED) { chunkGenPending.delete(key); job = null; }
+  if (!job) { job = { key, cx, cz, seed: SEED, it: genChunkSteps(cx, cz) }; chunkGenPending.set(key, job); }
   while (chunkGenPending.get(key) === job) {
     const result = job.it.next();
     if (result.done) { chunkGenPending.delete(key); return result.value; }
@@ -376,9 +380,14 @@ function processChunkQueue(budgetMs) {
   while (chunkGenQueue.length && steps < 256 && (steps === 0 || performance.now() - started < budgetMs)) {
     const job = chunkGenQueue.shift();
     if (chunkGenPending.get(job.key) !== job) continue;
+    if (job.seed !== SEED) { chunkGenPending.delete(job.key); continue; }
     const result = job.it.next(); steps++;
     if (result.done) chunkGenPending.delete(job.key); else chunkGenQueue.push(job);
   }
+}
+function resetChunkJobs() {
+  chunkGenQueue.length = 0; chunkGenPending.clear();
+  chunkMeshQueue.length = 0; chunkMeshPending.clear();
 }
 
 function setBlock(x, y, z, id, record = true) {
