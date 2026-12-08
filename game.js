@@ -1631,51 +1631,55 @@ if (TOUCH_DEVICE) {
   addEventListener('resize', positionTouchInventory);
   if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(positionTouchInventory)).observe(hotbarElement);
   let lookId = null, lookX = 0, lookY = 0, sprintToggle = false;
-  // Robust tablet movement: four hold-buttons feed the exact same actions as WASD.
-  // Capture on document so input does not depend on a particular child element receiving events.
-  const touchMoveActions = new Map(), pointerMoveActions = new Map();
-  const movementActions = ['forward','back','left','right'];
-  const moveButtonFromTarget = target => target && target.closest ? target.closest('#movePad .move-dir') : null;
-  const refreshMoveKeys = () => {
-    const active = new Set([...touchMoveActions.values(), ...pointerMoveActions.values()]);
-    for (const action of movementActions) keys[action] = active.has(action);
-    touchAxisX = 0; touchAxisY = 0;
+  // Analoger Touch-Joystick: native Touch Events für Tablets, Pointer nur für Maus/Stift.
+  const movePad = $('movePad'), moveStick = $('moveStick');
+  let moveTouchId = null, movePointerId = null;
+  const moveCenter = () => {
+    const r = movePad.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, radius: Math.max(24, r.width * 0.34) };
+  };
+  const setMoveAxis = (clientX, clientY) => {
+    const c = moveCenter(), dx = clientX - c.x, dy = clientY - c.y;
+    const len = Math.hypot(dx, dy), scale = len > c.radius ? c.radius / len : 1;
+    const sx = dx * scale, sy = dy * scale;
+    touchAxisX = clamp(sx / c.radius, -1, 1);
+    touchAxisY = clamp(sy / c.radius, -1, 1);
+    moveStick.style.transform = 'translate(' + sx + 'px,' + sy + 'px)';
   };
   const resetMove = () => {
-    touchMoveActions.clear(); pointerMoveActions.clear(); refreshMoveKeys();
+    moveTouchId = null; movePointerId = null;
+    touchAxisX = touchAxisY = 0;
+    moveStick.style.transform = 'translate(0px,0px)';
   };
-  document.addEventListener('touchstart', e => {
-    if (state !== 'play') return;
-    const button = moveButtonFromTarget(e.target);
-    if (!button) return;
-    const action = button.dataset.move;
-    if (!movementActions.includes(action)) return;
-    e.preventDefault();
-    for (const touch of Array.from(e.changedTouches || [])) touchMoveActions.set(touch.identifier, action);
-    refreshMoveKeys();
-  }, {capture:true, passive:false});
-  const endTouchMovement = e => {
-    let changed = false;
-    for (const touch of Array.from(e.changedTouches || [])) changed = touchMoveActions.delete(touch.identifier) || changed;
-    if (changed) refreshMoveKeys();
+  movePad.addEventListener('touchstart', e => {
+    if (state !== 'play' || moveTouchId !== null) return;
+    const t = e.changedTouches && e.changedTouches[0]; if (!t) return;
+    e.preventDefault(); moveTouchId = t.identifier; setMoveAxis(t.clientX, t.clientY);
+  }, { passive:false });
+  document.addEventListener('touchmove', e => {
+    if (moveTouchId === null) return;
+    for (const t of Array.from(e.changedTouches || [])) if (t.identifier === moveTouchId) {
+      e.preventDefault(); setMoveAxis(t.clientX, t.clientY); break;
+    }
+  }, { passive:false, capture:true });
+  const endMoveTouch = e => {
+    if (moveTouchId === null) return;
+    for (const t of Array.from(e.changedTouches || [])) if (t.identifier === moveTouchId) { resetMove(); break; }
   };
-  document.addEventListener('touchend', endTouchMovement, {capture:true, passive:false});
-  document.addEventListener('touchcancel', endTouchMovement, {capture:true, passive:false});
-  document.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'touch' || state !== 'play') return;
-    const button = moveButtonFromTarget(e.target);
-    if (!button) return;
-    const action = button.dataset.move;
-    if (!movementActions.includes(action)) return;
-    e.preventDefault();
-    pointerMoveActions.set(e.pointerId, action);
-    refreshMoveKeys();
-  }, true);
-  const endPointerMovement = e => {
-    if (pointerMoveActions.delete(e.pointerId)) refreshMoveKeys();
-  };
-  document.addEventListener('pointerup', endPointerMovement, true);
-  document.addEventListener('pointercancel', endPointerMovement, true);
+  document.addEventListener('touchend', endMoveTouch, {capture:true});
+  document.addEventListener('touchcancel', endMoveTouch, {capture:true});
+  movePad.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || state !== 'play' || movePointerId !== null) return;
+    e.preventDefault(); movePointerId = e.pointerId; setMoveAxis(e.clientX, e.clientY);
+    try { movePad.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  movePad.addEventListener('pointermove', e => {
+    if (e.pointerId === movePointerId) { e.preventDefault(); setMoveAxis(e.clientX, e.clientY); }
+  });
+  const endMovePointer = e => { if (e.pointerId === movePointerId) resetMove(); };
+  movePad.addEventListener('pointerup', endMovePointer);
+  movePad.addEventListener('pointercancel', endMovePointer);
+  movePad.addEventListener('lostpointercapture', resetMove);
   look.addEventListener('pointerdown',e=>{if(state!=='play'||lookId!==null)return;e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(lookId);});
   look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||state!=='play')return;e.preventDefault();const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;P.yaw-=dx*0.0048*settings.sens;P.pitch=clamp(P.pitch-dy*0.0048*settings.sens,-1.52,1.52);});
   const stopLook=e=>{if(e.pointerId===lookId)lookId=null;};
@@ -1769,7 +1773,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=66',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=67',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
