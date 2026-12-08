@@ -357,7 +357,7 @@ function* genChunkSteps(cx, cz) {
 var chunkGenQueue = [], chunkGenPending = new Map();
 function queueChunk(cx, cz) {
   const key = ck(cx, cz);
-  if (getChunk(cx, cz) || chunkGenPending.has(key)) return;
+  if (getChunk(cx, cz)) return;
   const pending = chunkGenPending.get(key);
   if (pending && pending.seed === SEED) return;
   if (pending) chunkGenPending.delete(key);
@@ -721,6 +721,12 @@ function streamChunks(px, pz, rd, budgetMs) {
   const now = performance.now();
   if (now - lastUnload > 1000) {
     lastUnload = now;
+    // Cancel generators that are no longer near the player, even though
+    // unfinished chunks are not yet present in the chunks map.
+    for (const [k, job] of chunkGenPending) {
+      const d = Math.max(Math.abs(job.cx - pcx), Math.abs(job.cz - pcz));
+      if (d > rd + 5) chunkGenPending.delete(k);
+    }
     for (const [k, c] of chunks) {
       const d = Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz));
       if (d > rd + 2) {
