@@ -52,7 +52,7 @@ jobs:
             return 1
           }
           echo "========== DESKTOP CHROMIUM =========="
-          run_suite DESKTOP npx playwright test tests/browser.spec.js --project=desktop-chromium --grep "Aether expansion adds" || true
+          run_suite DESKTOP npx playwright test tests/browser.spec.js --project=desktop-chromium --grep "Aether expansion adds|Hidden RAM recipe" || true
           echo "========== MOBILE CHROMIUM =========="
           run_suite MOBILE npx playwright test tests/browser.spec.js --project=mobile-chromium --grep "Mobile: touch HUD" || true
           echo "Total failures: $failures"
