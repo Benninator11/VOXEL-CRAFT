@@ -171,7 +171,7 @@
         ? await window.VoxelCraftSave.loadMultiplayerProfile(packet.seed, clientId)
         : null);
       if (role !== 'guest') return;
-      chunks.forEach(freeMesh); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear();
+      chunks.forEach(freeMesh); resetChunkJobs(); chunks.clear(); allEdits.clear(); dirtyEditKeys.clear();
       resetState();
       SEED = packet.seed | 0;
       G.seedStr = String(packet.seedStr || packet.seed);
