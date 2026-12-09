@@ -735,6 +735,16 @@ function streamChunks(px, pz, rd, budgetMs) {
       }
       if (d > rd + 5) chunks.delete(k);
     }
+    // Entfernte Jobs auch aus den FIFO-Arrays nehmen, damit alte Gebiete
+    // beim Weiterlaufen nicht erst lange vor neuen Chunks abgearbeitet werden.
+    for (let i = chunkGenQueue.length - 1; i >= 0; i--) {
+      const job = chunkGenQueue[i];
+      if (chunkGenPending.get(job.key) !== job || job.seed !== SEED) chunkGenQueue.splice(i, 1);
+    }
+    for (let i = chunkMeshQueue.length - 1; i >= 0; i--) {
+      const job = chunkMeshQueue[i];
+      if (chunkMeshPending.get(job.key) !== job || getChunk(job.ch.cx, job.ch.cz) !== job.ch) chunkMeshQueue.splice(i, 1);
+    }
   }
 }
 function remeshDirty(maxPerFrame = 1) {
