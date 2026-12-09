@@ -1756,7 +1756,7 @@ function frame(now) {
   if (state !== 'menu') {
     if (state === 'play') { acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } autoT += dt; }
     const mobileMode = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
-    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 4) : settings.rd, state === 'play' ? (mobileMode ? 6.5 : 4.5) : 2.5); remeshDirty(1);
+    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 4) : settings.rd, state === 'play' ? (mobileMode ? 6.5 : 5.5) : 2.5); remeshDirty(1);
     if (uiDirty) { renderHot(); uiDirty = false; }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; updateHUD(); }
     if (state === 'play') { mapT -= dt; if (mapT <= 0) { mapT = TOUCH_DEVICE ? 2.5 : 1.0; updateMap(); } }
