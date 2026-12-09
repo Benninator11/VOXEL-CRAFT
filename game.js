@@ -850,9 +850,9 @@ function skillUp(k) { if (G.sp < 1) return; G.sp--; G.sk[k]++; renderInv(); }
 // ihrer Quelle wieder entfernt.
 function waterTick() {
   if (window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.role === 'guest') return 0;
-  const cx = Math.floor(P.x), cz = Math.floor(P.z), radius = 8, scanRadius = 15;
-  const minY = Math.max(1, Math.floor(P.y) - 50);
-  const maxY = CH - 1;
+  const cx = Math.floor(P.x), cz = Math.floor(P.z), radius = 8, scanRadius = 10;
+  const minY = Math.max(1, Math.floor(P.y) - 24);
+  const maxY = Math.min(CH - 1, Math.floor(P.y) + 12);
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const xMin = cx - scanRadius, xMax = cx + scanRadius;
   const zMin = cz - scanRadius, zMax = cz + scanRadius;
@@ -929,7 +929,7 @@ function waterTick() {
 function updateWater(dt) {
   if (state !== 'play' || (window.VoxelCraftMultiplayer && window.VoxelCraftMultiplayer.role === 'guest')) return;
   waterTimer += dt;
-  if (waterTimer >= 0.4) { waterTimer = 0; waterTick(); }
+  if (waterTimer >= 0.8) { waterTimer = 0; waterTick(); }
 }
 
 // ---------- Spieler-Update ----------
@@ -1227,7 +1227,7 @@ const blockTint = (id) => (BLOCKS[id] ? BLOCKS[id].c : [1, 1, 1]);
 function render(alpha) {
   const pixelRatio = window.devicePixelRatio || 1;
   const mobile = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
-  const dpr = Math.min(pixelRatio, mobile ? 0.9 : 1.5), w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
+  const dpr = Math.min(pixelRatio, mobile ? 0.82 : 1.4), w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; fx.width = innerWidth; fx.height = innerHeight; }
   const menu = state === 'menu', k = dayK();
   let sky = mix([0.02, 0.03, 0.09], [0.5, 0.74, 0.96], k), light = 0.3 + 0.7 * k;
@@ -1273,15 +1273,16 @@ function render(alpha) {
   }
   if (!menu) {
     const dyn = [];
-    for (const m of mobs) drawMob(dyn, m);
-    for (const q of arrows) { const l = Math.hypot(q.vx, q.vy, q.vz) || 1; pushBox(dyn, q.x - 0.04 - Math.abs(q.vx / l) * 0.3, q.y - 0.04 - Math.abs(q.vy / l) * 0.3, q.z - 0.04 - Math.abs(q.vz / l) * 0.3, q.x + 0.04 + Math.abs(q.vx / l) * 0.3, q.y + 0.04 + Math.abs(q.vy / l) * 0.3, q.z + 0.04 + Math.abs(q.vz / l) * 0.3, [0.75, 0.65, 0.45], 0); }
+    for (const m of mobs) { const dx = m.x - ex, dz = m.z - ez; if (dx * dx + dz * dz < 36 * 36) drawMob(dyn, m); }
+    for (const q of arrows) { const dx = q.x - ex, dz = q.z - ez; if (dx * dx + dz * dz > 36 * 36) continue; const l = Math.hypot(q.vx, q.vy, q.vz) || 1; pushBox(dyn, q.x - 0.04 - Math.abs(q.vx / l) * 0.3, q.y - 0.04 - Math.abs(q.vy / l) * 0.3, q.z - 0.04 - Math.abs(q.vz / l) * 0.3, q.x + 0.04 + Math.abs(q.vx / l) * 0.3, q.y + 0.04 + Math.abs(q.vy / l) * 0.3, q.z + 0.04 + Math.abs(q.vz / l) * 0.3, [0.75, 0.65, 0.45], 0); }
     const tm = performance.now() / 600;
     for (const e of ents) {
+      const dx = e.x - ex, dz = e.z - ez; if (dx * dx + dz * dz > 32 * 32) continue;
       const by = e.y + 0.18 + Math.sin(tm + e.x) * 0.05;
       if (e.id < 100) pushBox(dyn, e.x - 0.14, by, e.z - 0.14, e.x + 0.14, by + 0.28, e.z + 0.14, [1, 1, 1], cubeTiles(e.id));
       else { const t = ITEMTILE[e.id], sp = tm * 1.2, cx2 = Math.cos(sp) * 0.22, sx2 = Math.sin(sp) * 0.22; pushPlane(dyn, e.x, by + 0.22, e.z, cx2, 0, sx2, 0, 0.22, 0, t, [1, 1, 1]); }
     }
-    for (const p of parts) { const s = 0.04 + p.life * 0.05; pushBox(dyn, p.x - s, p.y - s, p.z - s, p.x + s, p.y + s, p.z + s, p.c, 0); }
+    for (const p of parts) { const dx = p.x - ex, dz = p.z - ez; if (dx * dx + dz * dz > 26 * 26) continue; const s = 0.04 + p.life * 0.05; pushBox(dyn, p.x - s, p.y - s, p.z - s, p.x + s, p.y + s, p.z + s, p.c, 0); }
     for (const f2 of fuses) if (Math.floor(f2.t * 4) % 2 === 0) pushBox(dyn, f2.x - 0.01, f2.y - 0.01, f2.z - 0.01, f2.x + 1.01, f2.y + 1.01, f2.z + 1.01, [1.6, 1.6, 1.6], T.tntSide);
     drawDyn(dyn);
     // Umriss + Geisterblock
@@ -1305,7 +1306,7 @@ function render(alpha) {
     const now = performance.now();
     if (!cloudMesh || now - cloudRefresh >= 250) {
       const cl = [], sz = 12, drift = now / 1000 * 0.6, ccx = Math.floor((ex + drift) / sz), ccz = Math.floor(ez / sz), cc = W.rain ? [0.7, 0.72, 0.76] : [1, 1, 1];
-      const cloudRadius = mobile ? 6 : 11;
+      const cloudRadius = mobile ? 4 : 8;
       for (let dz = -cloudRadius; dz <= cloudRadius; dz++) for (let dx = -cloudRadius; dx <= cloudRadius; dx++) { const gx = ccx + dx, gz = ccz + dz; if (noise2(gx * 0.33, gz * 0.33, 99) > (W.rain ? 0.44 : 0.56)) { const x0 = gx * sz - drift, z0 = gz * sz; pushBox(cl, x0, CH + 12, z0, x0 + sz, CH + 15, z0 + sz, cc, 0); } }
       gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cl), gl.STATIC_DRAW);
@@ -1755,10 +1756,10 @@ function frame(now) {
   if (state !== 'menu') {
     if (state === 'play') { acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } autoT += dt; }
     const mobileMode = TOUCH_DEVICE || matchMedia('(max-width: 760px)').matches;
-    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 4) : settings.rd, state === 'play' ? (mobileMode ? 6 : 4) : 2.5); remeshDirty(1);
+    streamChunks(P.x, P.z, mobileMode ? Math.min(settings.rd, 4) : settings.rd, state === 'play' ? (mobileMode ? 6.5 : 4.5) : 2.5); remeshDirty(1);
     if (uiDirty) { renderHot(); uiDirty = false; }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; updateHUD(); }
-    if (state === 'play') { mapT -= dt; if (mapT <= 0) { mapT = TOUCH_DEVICE ? 1.8 : 0.4; updateMap(); } }
+    if (state === 'play') { mapT -= dt; if (mapT <= 0) { mapT = TOUCH_DEVICE ? 2.5 : 1.0; updateMap(); } }
     if (autoT >= 60) { autoT = 0; saveGame(); }
     flushT -= dt; if (flushT <= 0) { flushT = 0.5; flushEdits(); }
   }
@@ -1773,7 +1774,7 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=67',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=68',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
