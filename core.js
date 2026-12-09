@@ -522,7 +522,7 @@ function buildMesh(ch) {
 
 // ---------- WebGL ----------
 const canvas = document.getElementById('gl');
-const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, `precision mediump float;attribute vec3 p;attribute vec2 t;attribute vec3 c;uniform mat4 m;uniform vec3 cam;uniform float time;varying vec3 vc;varying vec2 vt;varying float vd;varying vec3 vpos;varying float vWaterTop;
