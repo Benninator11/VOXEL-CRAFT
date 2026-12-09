@@ -217,19 +217,21 @@
     if(d.state!=='play')return;
     spawnClock-=dt;
     if(spawnClock>0)return;
-    spawnClock=20;
+    spawnClock=30;
     const ghostType=inAether?'nebelgeist':'waldgeist';
     const types=inAether
       ? ['wolkenrochen','aetherdrache','sternenwächter','sonnenfalke','sonnenfalke','sonnenfalke','nebelgeist']
-      : ['wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','wildschwein','waldgeist'];
+      : null;
     const all=d.mobs();
     const nearby=all.filter(m=>!m.remotePeer&&Math.hypot(m.x-d.P.x,m.z-d.P.z)<56);
     const ghosts=nearby.filter(m=>m.type===ghostType);
+    // Im Umkreis bleibt höchstens ein Waldgeist/Nebelgeist aktiv.
     for(const extra of ghosts.slice(1)) { const i=all.indexOf(extra); if(i>=0)all.splice(i,1); }
-    const current=nearby.filter(m=>types.includes(m.type)).length;
+    const current=nearby.filter(m=>inAether?types.includes(m.type):m.type==='wildschwein'||m.type==='waldgeist').length;
     if(current>=3)return;
-    const candidates=ghosts.length?types.filter(type=>type!==ghostType):types;
-    const chosen=candidates[Math.floor(Math.random()*candidates.length)];
+    if(!inAether&&ghosts.length)return;
+    // Waldgeister sind jetzt echte seltene Begegnungen: etwa 1 von 80 Spawnversuchen.
+    const chosen=inAether?types[Math.floor(Math.random()*types.length)]:(Math.random()<0.0125?'waldgeist':'wildschwein');
     // Waldgeister dürfen ausschließlich im normalen Wald-Biom (Biome-ID 1) erscheinen.
     for(let attempt=0;attempt<10;attempt++){
       const a=Math.random()*Math.PI*2,r=8+Math.random()*12,x=d.P.x+Math.cos(a)*r,z=d.P.z+Math.sin(a)*r;
