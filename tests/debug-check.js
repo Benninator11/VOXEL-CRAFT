@@ -46,7 +46,7 @@ const checks = [
     ['distant surface lookups do not synchronously generate chunks', () => files.game.includes('queueChunk(cx, cz); return SEA;')],
     ['mesh jobs are discarded when a chunk changes during meshing', () => files.core.includes('revision: ch.revision || 0') && files.core.includes('(job.ch.revision || 0) !== job.revision')],
     ['mobile rendering quality is restored to a balanced higher setting', () => files.game.includes('mobile ? 0.82 : 1.4') && files.game.includes('mobile ? Math.min(settings.rd, 3) : settings.rd') && files.game.includes('const cloudRadius = mobile ? 4 : 8;')],
-    ['mobile chunk generation and meshing receive a larger incremental budget', () => files.game.includes('mobileMode ? Math.min(settings.rd, 4) : settings.rd') && files.game.includes('(mobileMode ? 6.5 : 4.5)') && files.core.includes('mobile ? 6.5 : 5.5') && files.core.includes('chunkGenPending.size >= (mobile ? 16 : 12)') && files.core.includes('chunkMeshPending.size >= 12')],
+    ['mobile chunk generation and meshing receive a larger incremental budget', () => files.game.includes('mobileMode ? Math.min(settings.rd, 4) : settings.rd') && files.game.includes('(mobileMode ? 6.5 : 5.5)') && files.core.includes('mobile ? 6.5 : 5.5') && files.core.includes('chunkGenPending.size >= (mobile ? 16 : 12)') && files.core.includes('chunkMeshPending.size >= 12')],
     ['multiplayer.js parses', () => { new vm.Script(files.multi); return true; }],
     ['guest acknowledges applied world snapshots', () => files.multi.includes("type: 'world-ack'") && files.multi.includes('worldApplied = true')],
     ['host resends world until guest acknowledgement', () => files.multi.includes('WORLD_RESEND_MS = 1800') && files.multi.includes('worldAcks.has(conn.peer)')],
