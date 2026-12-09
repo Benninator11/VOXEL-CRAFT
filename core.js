@@ -377,7 +377,7 @@ function genChunk(cx, cz) {
 }
 function processChunkQueue(budgetMs) {
   const started = performance.now(); let steps = 0;
-  while (chunkGenQueue.length && steps < 256 && (steps === 0 || performance.now() - started < budgetMs)) {
+  while (chunkGenQueue.length && steps < 384 && (steps === 0 || performance.now() - started < budgetMs)) {
     const job = chunkGenQueue.shift();
     if (chunkGenPending.get(job.key) !== job) continue;
     if (job.seed !== SEED) { chunkGenPending.delete(job.key); continue; }
@@ -704,20 +704,20 @@ function streamChunks(px, pz, rd, budgetMs) {
   const pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS);
   const mobile = (typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE) ||
     (typeof matchMedia === 'function' && matchMedia('(max-width:760px)').matches);
-  const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 6 : 5);
+  const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 6.5 : 5.5);
   for (const [dx, dz] of spiral) {
-    if (chunkGenPending.size >= (mobile ? 12 : 10)) break;
+    if (chunkGenPending.size >= (mobile ? 16 : 12)) break;
     if (!getChunk(pcx + dx, pcz + dz)) queueChunk(pcx + dx, pcz + dz);
   }
   for (const [dx, dz, d2] of spiral) {
-    if (d2 > rd * rd || chunkMeshPending.size >= (mobile ? 9 : 10)) continue;
+    if (d2 > rd * rd || chunkMeshPending.size >= 12) continue;
     const c = getChunk(pcx + dx, pcz + dz);
     if (c && (!c.mesh || c.dirty) &&
         getChunk(c.cx + 1, c.cz) && getChunk(c.cx - 1, c.cz) &&
         getChunk(c.cx, c.cz + 1) && getChunk(c.cx, c.cz - 1)) meshChunk(c);
   }
-  processChunkQueue(budget * 0.75);
-  processMeshQueue(budget * 0.25);
+  processChunkQueue(budget * 0.68);
+  processMeshQueue(budget * 0.32);
   const now = performance.now();
   if (now - lastUnload > 1000) {
     lastUnload = now;
