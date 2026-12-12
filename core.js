@@ -354,14 +354,14 @@ function* genChunkSteps(cx, cz) {
 }
 
 // Synchronous compatibility path for spawn/setup and explicit world edits.
-var chunkGenQueue = [], chunkGenPending = new Map();
+var chunkGenQueue = [], chunkGenPending = new Map(), chunkJobSerial = 0;
 function queueChunk(cx, cz) {
   const key = ck(cx, cz);
   if (getChunk(cx, cz)) return;
   const pending = chunkGenPending.get(key);
   if (pending && pending.seed === SEED) return;
   if (pending) chunkGenPending.delete(key);
-  const job = { key, cx, cz, seed: SEED, it: genChunkSteps(cx, cz) };
+  const job = { key, cx, cz, seed: SEED, order: chunkJobSerial++, it: genChunkSteps(cx, cz) };
   chunkGenPending.set(key, job); chunkGenQueue.push(job);
 }
 function genChunk(cx, cz) {
@@ -375,14 +375,27 @@ function genChunk(cx, cz) {
   }
   return getChunk(cx, cz);
 }
-function processChunkQueue(budgetMs) {
+function chunkDistance2(cx, cz, pcx, pcz) {
+  const dx = cx - pcx, dz = cz - pcz;
+  return dx * dx + dz * dz;
+}
+function processChunkQueue(budgetMs, pcx, pcz) {
   const started = performance.now(); let steps = 0;
+  const byDistance = (a, b) =>
+    chunkDistance2(a.cx, a.cz, pcx, pcz) - chunkDistance2(b.cx, b.cz, pcx, pcz) ||
+    a.order - b.order;
+  chunkGenQueue.sort(byDistance);
   while (chunkGenQueue.length && steps < 384 && (steps === 0 || performance.now() - started < budgetMs)) {
     const job = chunkGenQueue.shift();
     if (chunkGenPending.get(job.key) !== job) continue;
     if (job.seed !== SEED) { chunkGenPending.delete(job.key); continue; }
     const result = job.it.next(); steps++;
-    if (result.done) chunkGenPending.delete(job.key); else chunkGenQueue.push(job);
+    if (result.done) chunkGenPending.delete(job.key);
+    else {
+      chunkGenQueue.push(job);
+      // Finish the nearest chunk first instead of round-robining 12–16 chunks.
+      chunkGenQueue.sort(byDistance);
+    }
   }
 }
 function resetChunkJobs() {
@@ -627,17 +640,25 @@ function meshChunk(ch) {
   if (!ch || (ch.mesh && !ch.dirty)) return;
   const key = ck(ch.cx, ch.cz);
   if (chunkMeshPending.has(key) || chunkMeshPending.size >= 12) return;
-  const job = { key, ch, revision: ch.revision || 0, it: buildMeshSteps(ch) };
+  const job = { key, ch, revision: ch.revision || 0, order: chunkJobSerial++, it: buildMeshSteps(ch) };
   chunkMeshPending.set(key, job); chunkMeshQueue.push(job);
 }
-function processMeshQueue(budgetMs) {
+function processMeshQueue(budgetMs, pcx, pcz) {
   const started = performance.now(); let steps = 0;
+  const byDistance = (a, b) =>
+    chunkDistance2(a.ch.cx, a.ch.cz, pcx, pcz) - chunkDistance2(b.ch.cx, b.ch.cz, pcx, pcz) ||
+    a.order - b.order;
+  chunkMeshQueue.sort(byDistance);
   while (chunkMeshQueue.length && steps < 128 && (steps === 0 || performance.now() - started < budgetMs)) {
     const job = chunkMeshQueue.shift();
     if (chunkMeshPending.get(job.key) !== job) continue;
     if (getChunk(job.ch.cx, job.ch.cz) !== job.ch) { chunkMeshPending.delete(job.key); continue; }
     const result = job.it.next(); steps++;
-    if (!result.done) { chunkMeshQueue.push(job); continue; }
+    if (!result.done) {
+      chunkMeshQueue.push(job);
+      chunkMeshQueue.sort(byDistance);
+      continue;
+    }
     chunkMeshPending.delete(job.key);
     if (getChunk(job.ch.cx, job.ch.cz) !== job.ch) continue;
     if ((job.ch.revision || 0) !== job.revision) { job.ch.dirty = true; continue; }
@@ -705,6 +726,30 @@ function streamChunks(px, pz, rd, budgetMs) {
   const mobile = (typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE) ||
     (typeof matchMedia === 'function' && matchMedia('(max-width:760px)').matches);
   const budget = Math.min(Math.max(1, Number(budgetMs) || 1), mobile ? 6.5 : 5.5);
+  const requestedRadius = rd + 1;
+  const keepD2 = requestedRadius * requestedRadius + 1;
+
+  // Drop jobs that no longer belong to the player's current loading area.
+  for (const [key, job] of chunkGenPending) {
+    if (job.seed !== SEED || chunkDistance2(job.cx, job.cz, pcx, pcz) > keepD2) chunkGenPending.delete(key);
+  }
+  for (let i = chunkGenQueue.length - 1; i >= 0; i--) {
+    const job = chunkGenQueue[i];
+    if (chunkGenPending.get(job.key) !== job || job.seed !== SEED) chunkGenQueue.splice(i, 1);
+  }
+  for (const [key, job] of chunkMeshPending) {
+    if (getChunk(job.ch.cx, job.ch.cz) !== job.ch ||
+        chunkDistance2(job.ch.cx, job.ch.cz, pcx, pcz) > keepD2) {
+      if (getChunk(job.ch.cx, job.ch.cz) === job.ch) job.ch.dirty = true;
+      chunkMeshPending.delete(key);
+    }
+  }
+  for (let i = chunkMeshQueue.length - 1; i >= 0; i--) {
+    const job = chunkMeshQueue[i];
+    if (chunkMeshPending.get(job.key) !== job || getChunk(job.ch.cx, job.ch.cz) !== job.ch) chunkMeshQueue.splice(i, 1);
+  }
+
+  // Queue the nearest missing chunks first; the processor re-prioritizes after each yield.
   for (const [dx, dz] of spiral) {
     if (chunkGenPending.size >= (mobile ? 16 : 12)) break;
     if (!getChunk(pcx + dx, pcz + dz)) queueChunk(pcx + dx, pcz + dz);
@@ -716,34 +761,17 @@ function streamChunks(px, pz, rd, budgetMs) {
         getChunk(c.cx + 1, c.cz) && getChunk(c.cx - 1, c.cz) &&
         getChunk(c.cx, c.cz + 1) && getChunk(c.cx, c.cz - 1)) meshChunk(c);
   }
-  processChunkQueue(budget * 0.68);
-  processMeshQueue(budget * 0.32);
+
+  processChunkQueue(budget * 0.68, pcx, pcz);
+  processMeshQueue(budget * 0.32, pcx, pcz);
+
   const now = performance.now();
   if (now - lastUnload > 1000) {
     lastUnload = now;
-    // Cancel generators that are no longer near the player, even though
-    // unfinished chunks are not yet present in the chunks map.
-    for (const [k, job] of chunkGenPending) {
-      const d = Math.max(Math.abs(job.cx - pcx), Math.abs(job.cz - pcz));
-      if (d > rd + 5) chunkGenPending.delete(k);
-    }
     for (const [k, c] of chunks) {
       const d = Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz));
-      if (d > rd + 2) {
-        freeMesh(c);
-        if (chunkMeshPending.has(k)) chunkMeshPending.delete(k);
-      }
+      if (d > rd + 2) freeMesh(c);
       if (d > rd + 5) chunks.delete(k);
-    }
-    // Entfernte Jobs auch aus den FIFO-Arrays nehmen, damit alte Gebiete
-    // beim Weiterlaufen nicht erst lange vor neuen Chunks abgearbeitet werden.
-    for (let i = chunkGenQueue.length - 1; i >= 0; i--) {
-      const job = chunkGenQueue[i];
-      if (chunkGenPending.get(job.key) !== job || job.seed !== SEED) chunkGenQueue.splice(i, 1);
-    }
-    for (let i = chunkMeshQueue.length - 1; i >= 0; i--) {
-      const job = chunkMeshQueue[i];
-      if (chunkMeshPending.get(job.key) !== job || getChunk(job.ch.cx, job.ch.cz) !== job.ch) chunkMeshQueue.splice(i, 1);
     }
   }
 }
