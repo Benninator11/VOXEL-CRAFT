@@ -78,6 +78,28 @@ test('Mobile: touch HUD is visible and touch buttons respond', async ({ page }, 
   expect(errors).toEqual([]);
 });
 
+
+test('Chunk streaming fills and meshes the nearby spawn area', async ({ page }) => {
+  await startWorld(page);
+  const result = await page.evaluate(async () => {
+    const p = DEV.P, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16);
+    for (let i = 0; i < 180; i++) {
+      DEV.streamChunks(p.x, p.z, 3, 6.5);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    const cardinal = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz]) => DEV.chunks.has((cx + dx) + ',' + (cz + dz))).length;
+    const centre = DEV.chunks.get(cx + ',' + cz);
+    const nearbyMeshed = [...DEV.chunks.values()].filter(c => {
+      const dx = c.cx - cx, dz = c.cz - cz;
+      return dx * dx + dz * dz <= 4 && !!c.mesh;
+    }).length;
+    return { cardinal, centreMeshed: !!(centre && centre.mesh), nearbyMeshed, loading: DEV.chunkLoading() };
+  });
+  expect(result.cardinal).toBe(4);
+  expect(result.centreMeshed).toBe(true);
+  expect(result.nearbyMeshed).toBeGreaterThanOrEqual(5);
+});
+
 test('Double click does not trigger browser zoom', async ({ page }) => {
   await page.goto('/?test', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.DEV);
