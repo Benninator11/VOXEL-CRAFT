@@ -41,7 +41,7 @@ const checks = [
     ['chunk remeshing is limited per frame', () => files.core.includes('function remeshDirty(maxPerFrame = 1)')],
     ['terrain generation yields row-by-row instead of blocking the render loop', () => files.core.includes('function* genChunkSteps') && /for \(let z = 0; z < CS; z\+\+\) \{[\s\S]*?yield;/.test(files.core)],
     ['chunk meshing yields between vertical layers', () => files.core.includes('function* buildMeshSteps') && /yield;\s*}\s*return \{ op: new Float32Array\(op\)/.test(files.core)],
-    ['streaming queues work rather than calling synchronous chunk generation', () => files.core.includes('queueChunk(pcx + dx, pcz + dz)') && !files.core.includes('genChunk(pcx + dx, pcz + dz)') && files.core.includes('processChunkQueue(budget * 0.68)') && files.core.includes('processMeshQueue(budget * 0.32)')],
+    ['streaming queues work rather than calling synchronous chunk generation', () => files.core.includes('queueChunk(pcx + dx, pcz + dz)') && !files.core.includes('genChunk(pcx + dx, pcz + dz)') && files.core.includes('processChunkQueue(budget * 0.68, pcx, pcz)') && files.core.includes('processMeshQueue(budget * 0.32, pcx, pcz)')],
     ['world reset clears queued chunk and mesh jobs', () => files.core.includes('function resetChunkJobs()') && files.game.includes('resetChunkJobs(); chunks.clear()') && files.multi.includes('resetChunkJobs(); chunks.clear()')],
     ['distant surface lookups do not synchronously generate chunks', () => files.game.includes('queueChunk(cx, cz); return SEA;')],
     ['mesh jobs are discarded when a chunk changes during meshing', () => files.core.includes('revision: ch.revision || 0') && files.core.includes('(job.ch.revision || 0) !== job.revision')],
