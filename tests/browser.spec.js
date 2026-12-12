@@ -87,9 +87,11 @@ test('Chunk streaming fills and meshes the nearby spawn area', async ({ page }) 
       DEV.streamChunks(p.x, p.z, 3, 6.5);
       await new Promise(resolve => requestAnimationFrame(resolve));
     }
-    const cardinal = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz]) => DEV.chunks.has((cx + dx) + ',' + (cz + dz))).length;
-    const centre = DEV.chunks.get(cx + ',' + cz);
-    const nearbyMeshed = [...DEV.chunks.values()].filter(c => {
+    const loaded = [...DEV.chunks.values()];
+    const hasChunk = (x, z) => loaded.some(c => c.cx === x && c.cz === z);
+    const cardinal = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz]) => hasChunk(cx + dx, cz + dz)).length;
+    const centre = loaded.find(c => c.cx === cx && c.cz === cz);
+    const nearbyMeshed = loaded.filter(c => {
       const dx = c.cx - cx, dz = c.cz - cz;
       return dx * dx + dz * dz <= 4 && !!c.mesh;
     }).length;
