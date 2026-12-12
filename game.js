@@ -1774,11 +1774,11 @@ requestAnimationFrame(frame);
   refreshMenu();
   if (!TEST) initMenuWorld();
   if (TEST) { SEED = 1234; G.seedStr = '1234'; $('bCont').disabled = true; begin(true); addItem(104, 1); addItem(103, 1); addItem(8, 20); addItem(102, 3); addItem(129, 1); }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=68',{updateViaCache:'none'}).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js?v=69',{updateViaCache:'none'}).catch(() => {});
 })();
 
 // Dev-Konsole
-window.DEV = { P, G, W, inv, ITEMS, BLOCKS, MOBS, WATER, WATER_LEVEL, WATER_HEIGHT, waterContains, waterTick, mobs: () => mobs, drops: () => ents, chunks, set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, genChunk, ensureAround, surfaceY, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; }, fillCraftGrid, gridRecipe, craftFromGrid, craftGrid };
+window.DEV = { P, G, W, inv, ITEMS, BLOCKS, MOBS, WATER, WATER_LEVEL, WATER_HEIGHT, waterContains, waterTick, mobs: () => mobs, drops: () => ents, chunks, streamChunks, chunkLoading: () => ({ generating: chunkGenPending.size, generationQueued: chunkGenQueue.length, meshing: chunkMeshPending.size, meshQueued: chunkMeshQueue.length, loaded: chunks.size, meshed: [...chunks.values()].filter(c => !!c.mesh).length }), set: (s) => (state = s), get state() { return state; }, keys, spawnMob, explode, setBlock, getB, genChunk, ensureAround, surfaceY, craft, RECIPES, addItem, saveGame, loadGame, unpack, DB, damagePlayer, interact, eat, breakBlock, requiredTool, toolCanHarvest, toolMatchesBlock, toolMult, attack, respawn, step, countItem, placeBlock, setHot: (i) => { hot = i; uiDirty = true; }, press: (b) => { mouseL = b; }, fillCraftGrid, gridRecipe, craftFromGrid, craftGrid };
 window.VoxelCraftSave = { loadMultiplayerProfile, storeMultiplayerProfile, restoreMultiplayerProfile, captureMultiplayerProfile, loadMultiplayerProfiles, storeMultiplayerProfiles };
 window.cmd = (s) => {
   const [c, ...a] = s.split(' ');
